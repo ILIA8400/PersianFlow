@@ -1,0 +1,93 @@
+{
+  "timestamp_utc": "2026-12-12T11:40:05+00:00",
+  "engine": "nllb",
+  "engine_info": {
+    "engine": "nllb",
+    "model": "/home/z/my-project/download/YoutubePersianTranslator/models/nllb-200-distilled-600M-ct2-int8",
+    "loaded": true,
+    "device": "cpu",
+    "compute_type": "int8",
+    "beam_size": 2
+  },
+  "system": {
+    "machine": "x86_64",
+    "processor": "unknown",
+    "python": "3.12.16",
+    "cpu_count_logical": 2,
+    "ram_total_mb": 4159.6
+  },
+  "memory_note": "rss_before/after captures the benchmark process (in-process engines like NLLB); for out-of-process engines like Ollama compare system_available_before/after instead",
+  "corpus": {
+    "path": "/home/z/my-project/download/YoutubePersianTranslator/backend/tests/data/benchmark_subtitles.txt",
+    "segments": 35,
+    "repeats": 2
+  },
+  "model_load": {
+    "seconds": 4.112,
+    "rss_before_mb": 34.6,
+    "rss_after_mb": 1429.8,
+    "rss_delta_mb": 1395.3,
+    "system_available_before_mb": 3588.7,
+    "system_available_after_mb": 2212.9
+  },
+  "batches": [
+    {
+      "batch_size": 1,
+      "segments": 70,
+      "avg_latency_ms": 811.2,
+      "p50_latency_ms": 784.9,
+      "p95_latency_ms": 1136.2,
+      "segments_per_second": 1.23
+    },
+    {
+      "batch_size": 4,
+      "segments": 70,
+      "avg_latency_ms": 314.5,
+      "p50_latency_ms": 311.1,
+      "p95_latency_ms": 369.1,
+      "segments_per_second": 3.19
+    },
+    {
+      "batch_size": 8,
+      "segments": 70,
+      "avg_latency_ms": 212.0,
+      "p50_latency_ms": 179.3,
+      "p95_latency_ms": 350.1,
+      "segments_per_second": 5.16
+    }
+  ],
+  "samples": [
+    {
+      "en": "Hey everyone, welcome back to the channel.",
+      "fa": "سلام همه، به کانال خوش آمدید"
+    },
+    {
+      "en": "In today's video, we're going to build a small web application from scratch.",
+      "fa": "در ویدیو امروز، ما یک برنامه وب کوچک را از ابتدا می سازیم."
+    },
+    {
+      "en": "Before we start, make sure you have Python installed on your machine.",
+      "fa": "قبل از اینکه شروع کنیم، مطمئن شوید که پایتون روی ماشینتان نصب شده است."
+    },
+    {
+      "en": "Let's open the terminal and create a new project folder.",
+      "fa": "بیایید ترمینال رو باز کنیم و یک پوشه پروژه جدید بسازیم."
+    },
+    {
+      "en": "I'll name it my-app, but you can call it whatever you like.",
+      "fa": "اسمش رو اپلیکیشن من ميگم، اما مي توني هرچي بخواي بهش بگي."
+    },
+    {
+      "en": "Now we need to install the dependencies.",
+      "fa": "حالا ما باید وابستگی ها را نصب کنیم."
+    },
+    {
+      "en": "If you get an error here, don't panic.",
+      "fa": "اگه اينجا يه اشتباه پيدا کني، وحشت نگيري."
+    },
+    {
+      "en": "Just double-check that you're using the correct Python version.",
+      "fa": "فقط دو بار چک کنید که از نسخه ی صحیح پایتون استفاده می کنید."
+    }
+  ]
+}
