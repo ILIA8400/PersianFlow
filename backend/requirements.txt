@@ -1,0 +1,9 @@
+# Phase 1 core dependencies
+requests>=2.31
+huggingface_hub>=0.33
+psutil>=5.9
+
+# NLLB alternative engine (CTranslate2 INT8 on CPU)
+ctranslate2>=4.5
+transformers>=4.40
+sentencepiece>=0.1.99

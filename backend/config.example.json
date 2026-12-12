@@ -1,0 +1,28 @@
+{
+  "default_engine": "ollama",
+  "source_language": "en",
+  "target_language": "fa",
+  "prompt_version": "v1",
+  "custom_prompt_file": null,
+  "ollama": {
+    "url": "http://localhost:11434",
+    "model": "translategemma:4b",
+    "timeout_seconds": 300,
+    "temperature": 0.0,
+    "num_threads": null
+  },
+  "nllb": {
+    "model_path": "models/nllb-200-distilled-600M-ct2-int8",
+    "device": "cpu",
+    "compute_type": "int8",
+    "beam_size": 2,
+    "inter_threads": 1,
+    "intra_threads": null,
+    "max_batch_size": 16,
+    "tokenizer_fallback_repo": "facebook/nllb-200-distilled-600M"
+  },
+  "limits": {
+    "max_input_chars": 5000,
+    "batch_size": 16
+  }
+}
