@@ -1,0 +1,35 @@
+Hey everyone, welcome back to the channel.
+In today's video, we're going to build a small web application from scratch.
+Before we start, make sure you have Python installed on your machine.
+Let's open the terminal and create a new project folder.
+I'll name it my-app, but you can call it whatever you like.
+Now we need to install the dependencies.
+If you get an error here, don't panic.
+Just double-check that you're using the correct Python version.
+This function takes two arguments and returns a promise.
+Wait, that's not supposed to happen.
+Let me refresh the page and try again.
+Okay, that looks much better now.
+A variable is basically a container for storing data values.
+In JavaScript, you can declare a variable with let or const.
+Let me zoom in a bit so you can see the code clearly.
+Notice how the color changes when the button is active.
+We'll come back to this part later in the video.
+Honestly, I think this approach is cleaner.
+Let me know in the comments what you think about this.
+Don't forget to save your work before closing the editor.
+In the next section, we'll add some styling to the page.
+Feel free to pause the video and follow along.
+The API returns a JSON response with the user details.
+We can loop over the array and print each item to the console.
+Make sure the server is running on port three thousand.
+I've been working on this project for about three months now, and it's finally ready to show you.
+That's all for today, thanks for watching.
+See you in the next video, and happy coding!
+If this video helped you, consider subscribing to the channel.
+You can find the source code in the description below.
+Okay, so what happens if we click this button?
+Nothing? Exactly, because we haven't attached the event listener yet.
+Let's fix that by adding a few lines of JavaScript.
+Perfect, now the counter increases every time we click it.
+That's the basic idea behind event-driven programming.
