@@ -212,7 +212,11 @@
       ensureOverlay(player, video);
       return tryCachedSession(videoId, seq)
         .then(function (handled) {
-          if (seq !== state.jobSeq || handled) { return null; }
+          // Propagate `true` when this stage handled the job (session
+          // replay shown, or the pipeline became stale) so the next
+          // stage never interprets `null` as "not handled" and starts
+          // live capture over an already-replayed video.
+          if (seq !== state.jobSeq || handled) { return true; }
           return runTimedtextPipeline(videoId, seq);
         })
         .then(function (handled) {

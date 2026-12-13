@@ -94,6 +94,13 @@ def health(request: Request):
     }
 
 
+# Alias without the /api prefix: some health-checkers (curl, Docker
+# healthcheck, uptime probes) probe plain /health. Same payload, harmless.
+@router.get("/health", include_in_schema=False)
+def health_alias(request: Request):
+    return health(request)
+
+
 @router.get("/api/models")
 def models(request: Request):
     return {
