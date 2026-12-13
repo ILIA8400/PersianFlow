@@ -14,6 +14,7 @@
 "use strict";
 
 importScripts("../content/settings.js");
+importScripts("audio-relay.js");
 
 var BADGE = {
   translating: { text: "…", color: "#2563eb" },
@@ -21,6 +22,18 @@ var BADGE = {
   error: { text: "!", color: "#dc2626" },
   ready: { text: "", color: "#16a34a" }
 };
+
+var audioRelay = null;
+try {
+  audioRelay = new self.PersianFlow.audioRelay.AudioRelay({
+    offscreen: (typeof chrome !== "undefined" && chrome.offscreen) || null,
+    runtime: (typeof chrome !== "undefined" && chrome.runtime) || null,
+    tabs: (typeof chrome !== "undefined" && chrome.tabs) || null,
+    storage: (typeof chrome !== "undefined" && chrome.storage &&
+      chrome.storage.session) || null,
+    tabCapture: (typeof chrome !== "undefined" && chrome.tabCapture) || null
+  });
+} catch (err) { /* audio mode stays unavailable — degrade gracefully */ }
 
 chrome.runtime.onInstalled.addListener(function () {
   chrome.storage.sync.get(null, function (stored) {
@@ -39,6 +52,11 @@ chrome.runtime.onInstalled.addListener(function () {
 
 chrome.runtime.onMessage.addListener(function (msg, sender, respond) {
   if (!msg || typeof msg !== "object") { return false; }
+
+  // Audio mode (Phase 5): toggle / cues / status routed by the relay.
+  if (audioRelay && (msg.type || "").indexOf("pf-audio-") === 0) {
+    return audioRelay.handleRuntimeMessage(msg, sender) || false;
+  }
 
   if (msg.type === "pf-status" && sender.tab) {
     var payload = msg.payload || {};

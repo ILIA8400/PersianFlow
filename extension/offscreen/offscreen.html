@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PersianFlow audio capture</title>
+</head>
+<body>
+  <!-- Deliberately empty: audio capture needs no visible UI. The page lives
+       only to host the AudioContext + WebSocket that the MV3 service
+       worker cannot own (Chrome's documented tabCapture + offscreen
+       pattern). All logic: offscreen.js + ../background/audio-capturer.js -->
+  <script src="../background/audio-capturer.js"></script>
+  <script src="offscreen.js"></script>
+</body>
+</html>
