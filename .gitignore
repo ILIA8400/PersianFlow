@@ -5,7 +5,12 @@ __pycache__/
 *.so
 .Python
 build/
+develop-eggs/
 dist/
+eggs/
+.eggs/
+sdist/
+wheels/
 *.egg-info/
 *.egg
 .installed.cfg
