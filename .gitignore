@@ -5,12 +5,7 @@ __pycache__/
 *.so
 .Python
 build/
-develop-eggs/
 dist/
-eggs/
-.eggs/
-sdist/
-wheels/
 *.egg-info/
 *.egg
 .installed.cfg
@@ -102,3 +97,6 @@ $RECYCLE.BIN/
 .settings/
 *.sublime-project
 *.sublime-workspace
+
+# ===== Extension generated icons (built by extension/tools/make_icons.py) =====
+extension/icons/*.png

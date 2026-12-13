@@ -6,18 +6,20 @@ PersianFlow translates English YouTube subtitles into natural Persian entirely o
 
 ## Current status
 
-**Phases 1-3 of 6 are complete: local translation engine, subtitle pipeline, and FastAPI backend — 156 automated tests pass.**
+**Phases 1-4 of 6 are complete: local translation engine, subtitle pipeline,
+FastAPI backend, and the Chrome extension — 156 backend + 79 extension
+automated tests pass.**
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Local translation engine, CLI, benchmarks | Done |
 | 2 | SRT/VTT subtitle translation (timestamp-preserving) + LRU cache | Done |
 | 3 | FastAPI backend (REST + WebSocket, localhost-only) | Done |
-| 4 | Chrome extension (Manifest V3) overlay | Planned |
+| 4 | Chrome extension (Manifest V3) overlay | Done |
 | 5 | Audio mode (faster-whisper transcription) | Planned |
 | 6 | Optimization (incl. SQLite cache persistence) | Planned |
 
-Details: [docs/development-roadmap.md](docs/development-roadmap.md) · [docs/phases-2-3.md](docs/phases-2-3.md)
+Details: [docs/development-roadmap.md](docs/development-roadmap.md) · [docs/phases-2-3.md](docs/phases-2-3.md) · [docs/phase-4.md](docs/phase-4.md)
 
 ## What works today
 
@@ -31,9 +33,16 @@ Details: [docs/development-roadmap.md](docs/development-roadmap.md) · [docs/pha
   - custom prompt files with placeholder validation
 - CLI: translate one line, whole subtitle files (line-per-segment, blank lines preserved), **SRT/VTT subtitle files with exact timestamp preservation**, or interactively; latency stats; distinct exit codes
 - **Subtitle pipeline**: SRT/VTT parsing, context-aware cue grouping, boundary repair that splits each translated group back across its cues, and an LRU cache so duplicate lines translate once
-- **Local API server** (FastAPI, binds to 127.0.0.1 only): REST endpoints for text and subtitle translation, bounded session store for the upcoming extension, and a WebSocket that streams translation progress group by group
+- **Local API server** (FastAPI, binds to 127.0.0.1 only): REST endpoints for text and subtitle translation, bounded session store for the extension, and a WebSocket that streams translation progress group by group
+- **Chrome extension (Manifest V3)**: overlays Persian subtitles directly on YouTube —
+  - caption acquisition through the timedtext API (live-DOM observer as fallback),
+  - progressive WebSocket translation with live progress in the popup,
+  - session replay: re-watching a video costs zero re-translation,
+  - an RTL overlay with bilingual mode, colors, size, opacity and position
+    settings that apply live, working through pause/seek/speed, fullscreen
+    and player resizes
 - Benchmark tool measuring model load time, RAM before/after, per-segment latency (avg/p50/p95), and throughput per batch size
-- 156 unit and integration tests — all AI backends mocked, tests run without any model
+- 156 backend + 79 extension unit tests — all AI backends mocked, tests run without any model
 
 ## Architecture
 
@@ -57,14 +66,19 @@ Details: [docs/development-roadmap.md](docs/development-roadmap.md) · [docs/pha
 │                                                                        │
 │  Local server (app/server): FastAPI on 127.0.0.1                       │
 │    REST /api/* + WS /ws/subtitles + bounded session store              │
-└────────────────────────────────────────────────────────────────────────┘
+└────────────────────────────────────────────────────────────────────┘
 
-┌────────────────────────────── Later phases ───────────────────────────┐
-│ Chrome extension (4: capture captions, RTL overlay) → talks to the    │
-│        │              local server over WebSocket/REST                  │
-│        ▼                                                              │
+┌────────────────────── Phase 4 (done) ──────────────────┐
+│ Chrome extension (extension/, MV3, no build step)                    │
+│   timedtext captions ─► VTT ─► WS /ws/subtitles ─► RTL overlay       │
+│   synced to video.currentTime; sessions replayed without re-work     │
+│   popup: status + engine + appearance settings                        │
+└────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────── Later phases ──────────────────┐
 │ Audio mode (5: tabCapture ─► faster-whisper ─► translate ─► overlay)   │
-└────────────────────────────────────────────────────────────────────────┘
+│ Optimization (6: benchmarks on target HW, SQLite cache, quality)       │
+└────────────────────────────────────────────────────────────────────┘
 ```
 
 Full component description: [docs/architecture.md](docs/architecture.md)
@@ -172,7 +186,7 @@ python -m app.cli --engine ollama --prompt-version v2 --context "Open the termin
 
 **Exit codes:** `0` OK · `10` engine/model unavailable · `11` translation failed · `12` invalid input or configuration.
 
-**Batching note:** measured on 2 CPU cores, NLLB translates a segment in ~811 ms when sent one-by-one but ~212 ms at batch size 8. The extension (Phase 4) will send segments in small contextual batches, never word-by-word.
+**Batching note:** measured on 2 CPU cores, NLLB translates a segment in ~811 ms when sent one-by-one but ~212 ms at batch size 8. The Phase 4 extension sends whole cue lists once, so the backend can batch context-aware groups — never word-by-word.
 
 ### Run the local API server (Phase 3)
 
@@ -199,6 +213,26 @@ Example:
 curl -X POST http://127.0.0.1:8000/api/translate -H "content-type: application/json" -d "{\"text\":\"Hello world\"}"
 ```
 
+### Install the Chrome extension (Phase 4)
+
+1. Generate the toolbar icons once (Python standard library only, no pip):
+
+   ```bat
+   python extension\tools\make_icons.py
+   ```
+
+   (Until then Chrome shows its default puzzle icon — the extension works regardless.)
+
+2. Start the local backend as above (`python scripts\run_server.py` from `backend\`).
+
+3. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the `extension\` folder.
+
+4. Open a YouTube video with English captions. The Persian overlay appears once translation completes; the popup (toolbar icon) shows backend/engine/page status, lets you switch engines, re-translate the current video, and tune the overlay (bilingual mode, font, size, colors, opacity, anchor, distance).
+
+5. Videos are cached as backend sessions — revisiting replays instantly without re-translating (up to the 6 h session TTL).
+
+Details, permissions and troubleshooting: [extension/README.md](extension/README.md) · report: [docs/phase-4.md](docs/phase-4.md).
+
 ### Benchmark a model yourself
 
 ```bat
@@ -215,14 +249,18 @@ Phase 1 measured results: [docs/model-benchmarks.md](docs/model-benchmarks.md)
 ```bat
 pip install -r requirements-dev.txt
 python -m pytest tests -q
+node --test extension\tests
 ```
 
-156 tests covering: language-code normalization, prompt building and validation, config layering, all three engines (HTTP/CTranslate2 fully mocked), CLI behavior and exit codes (including `--subtitles` mode), a benchmark end-to-end run, the full subtitle pipeline (parsers, grouping, boundary repair, cache, parallel workers), and the API server contract (REST error paths, WebSocket progress, session replay). No model downloads required.
+156 backend tests covering: language-code normalization, prompt building and validation, config layering, all three engines (HTTP/CTranslate2 fully mocked), CLI behavior and exit codes (including `--subtitles` mode), a benchmark end-to-end run, the full subtitle pipeline (parsers, grouping, boundary repair, cache, parallel workers), and the API server contract (REST error paths, WebSocket progress, session replay). No model downloads required.
+
+79 extension tests (Node 18+, zero npm dependencies) covering: WebVTT serialization, cue selection and sync semantics (pause/seek/speed/overlap), duplicate suppression, session cache eviction, settings validation, timedtext parsing and English-track picking, `ytInitialPlayerResponse` extraction, and the WebSocket/REST client protocol against fakes.
 
 ## Privacy and security
 
 - Translation runs entirely on your machine; no subtitle text is ever sent anywhere except to your own localhost processes (Ollama or the in-process NLLB engine).
 - The Phase 3 backend binds to 127.0.0.1 only, and CORS accepts just Chrome extensions and local dev pages.
+- The extension requests only the `storage` permission plus youtube.com/localhost host permissions; every network byte it sends goes to 127.0.0.1.
 - Subtitle uploads are capped at 2 MB; sessions and the translation cache are bounded, so memory stays predictable.
 - Model weights, environment files, and `backend/config.json` are git-ignored by default.
 - The NLLB-200 weights are licensed CC-BY-NC 4.0 (non-commercial). TranslateGemma is under the Gemma Terms of Use. Review both if your use is commercial.
@@ -249,7 +287,14 @@ PersianFlow/
 │   ├── requirements.txt
 │   └── requirements-dev.txt
 ├── docs/
-├── extension/                     # Phase 4 (placeholder)
+├── extension/                     # Phase 4: Chrome extension (MV3)
+│   ├── content/                   # vtt, settings, caption-capture, video-sync,
+│   │                              # cue-store, overlay, backend-client, main
+│   ├── background/                # service worker (badge + status relay)
+│   ├── popup/                     # status + controls + appearance
+│   ├── tests/                     # 79 Node unit tests (no dependencies)
+│   ├── tools/make_icons.py        # stdlib-only icon generator
+│   └── icons/                     # generated PNGs (git-ignored)
 ├── models/                        # downloaded models (git-ignored)
 ├── .gitignore
 └── README.md
@@ -257,7 +302,6 @@ PersianFlow/
 
 ## Roadmap
 
-- **Phase 4** — Chrome extension (Manifest V3): caption capture, RTL overlay, settings; talks to the local server
 - **Phase 5** — Audio mode: tab capture → faster-whisper (INT8 CPU) → translate → overlay
 - **Phase 6** — Memory/latency optimization, SQLite cache persistence, documentation polish
 
@@ -274,6 +318,9 @@ PersianFlow/
 | `cannot parse subtitle file` | Check the file is SRT or VTT (`WEBVTT` header) with `-->` timing lines; or pass `--subtitle-format srt/vtt` explicitly. |
 | Server returns 413 | Subtitle upload exceeds the 2 MB cap — split the file or raise `server.max_body_bytes`. |
 | `unsupported language 'xx'` | Only `en` (English) and `fa` (Persian) are wired up in Phase 1; aliases like `fa-IR`, `fas`, `Persian` are accepted. |
+| Popup: `Backend — Offline` | The extension needs the local server: `python scripts\run_server.py` from `backend\`. |
+| Overlay missing on a live stream | Live videos have no timedtext track; the extension falls back to live capture — enable YouTube CC. |
+| Persian overlay overlaps YouTube's own captions | Turn YouTube CC off (the extension works without it), or raise the overlay distance in the popup. |
 
 ## Documentation
 
@@ -281,3 +328,5 @@ PersianFlow/
 - [docs/development-roadmap.md](docs/development-roadmap.md) — phase plan and acceptance criteria
 - [docs/model-benchmarks.md](docs/model-benchmarks.md) — measured model performance
 - [docs/phases-2-3.md](docs/phases-2-3.md) — subtitle pipeline + local server report
+- [docs/phase-4.md](docs/phase-4.md) — Chrome extension report
+- [extension/README.md](extension/README.md) — extension install, permissions, troubleshooting
