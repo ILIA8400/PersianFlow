@@ -6,10 +6,10 @@ PersianFlow translates English YouTube subtitles into natural Persian entirely o
 
 ## Current status
 
-**All six phases are complete: local translation engine, subtitle pipeline,
-FastAPI backend, Chrome extension, audio mode (faster-whisper), and
-optimization (persistent cache) — 210 backend + 111 extension automated
-tests pass.**
+**All six phases are implemented: local translation, subtitle processing,
+the FastAPI backend, Chrome extension, audio transcription, and persistent
+caching. The repository includes 213 backend and 111 extension automated
+tests; run them using the commands in [Testing](#testing).**
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -34,7 +34,7 @@ Details: [docs/development-roadmap.md](docs/development-roadmap.md) · [docs/pha
   - custom prompt files with placeholder validation
 - CLI: translate one line, whole subtitle files (line-per-segment, blank lines preserved), **SRT/VTT subtitle files with exact timestamp preservation**, or interactively; latency stats; distinct exit codes
 - **Subtitle pipeline**: SRT/VTT parsing, context-aware cue grouping, boundary repair that splits each translated group back across its cues, and an LRU cache so duplicate lines translate once
-- **Local API server** (FastAPI, binds to 127.0.0.1 only): REST endpoints for text and subtitle translation, bounded session store for the extension, and a WebSocket that streams translation progress group by group
+- **Local API server** (FastAPI, defaults to `127.0.0.1`): REST endpoints for text and subtitle translation, a bounded session store for the extension, and a WebSocket that streams translation progress group by group
 - **Chrome extension (Manifest V3)**: overlays Persian subtitles directly on YouTube —
   - caption acquisition through the timedtext API (live-DOM observer as fallback),
   - progressive WebSocket translation with live progress in the popup,
@@ -108,7 +108,7 @@ Full component description: [docs/architecture.md](docs/architecture.md)
 - Python 3.11 or 3.12
 - For the Ollama engine: [Ollama for Windows](https://ollama.com/download)
 - For the NLLB engine: ~1 GB disk for the INT8 model (downloaded by script)
-- FFmpeg — only needed later, in Phase 5 (audio mode)
+- No separate FFmpeg installation is required by the current WAV/extension audio pipeline.
 
 ## Installation (Windows)
 
@@ -141,7 +141,7 @@ Downloads ~620 MB of INT8 weights into `models\nllb-200-distilled-600M-ct2-int8`
 ollama pull translategemma:4b
 ```
 
-~3.3 GB download; Ollama recommends ~8 GB RAM for the 4B model. Ollama must be running (`ollama serve` starts automatically with the app).
+~3.3 GB download; Ollama recommends ~8 GB RAM for the 4B model. Start the Ollama desktop app, or run `ollama serve` in a terminal before using this engine.
 
 Both engines can be installed side by side and switched with one flag.
 
@@ -211,7 +211,7 @@ python scripts\run_server.py
 python scripts\run_server.py --port 8000 --engine nllb
 ```
 
-The server binds to `127.0.0.1` only — nothing outside the machine can reach it. Interactive docs (Swagger UI) are served at `http://127.0.0.1:8000/api/docs`.
+The server **defaults** to `127.0.0.1`. Keep this default for local-only use; `run_server.py` exposes a `--host` option, so do not override it with a network-facing address. Interactive docs (Swagger UI) are served at `http://127.0.0.1:8000/api/docs`.
 
 | Endpoint | Method | Purpose |
 |---|---|---|
@@ -267,20 +267,20 @@ Phase 1 measured results: [docs/model-benchmarks.md](docs/model-benchmarks.md)
 ```bat
 pip install -r requirements-dev.txt
 python -m pytest tests -q
-node --test extension\tests
+node --test extension\tests\*.test.js
 ```
 
-210 backend tests covering: language-code normalization, prompt building and validation, config layering, all three engines (HTTP/CTranslate2 fully mocked), CLI behavior and exit codes (including `--subtitles` mode), a benchmark end-to-end run, the full subtitle pipeline (parsers, grouping, boundary repair, cache, parallel workers), and the API server contract (REST error paths, WebSocket progress, session replay). No model downloads required.
+213 backend tests covering (including engine-specific cache regression cases): language-code normalization, prompt building and validation, config layering, all three engines (HTTP/CTranslate2 fully mocked), CLI behavior and exit codes (including `--subtitles` mode), a benchmark end-to-end run, the full subtitle pipeline (parsers, grouping, boundary repair, cache, parallel workers), and the API server contract (REST error paths, WebSocket progress, session replay). No model downloads required.
 
 111 extension tests (Node 18+, zero npm dependencies) covering: WebVTT serialization, cue selection and sync semantics (pause/seek/speed/overlap), duplicate suppression, session cache eviction, settings validation, timedtext parsing and English-track picking, `ytInitialPlayerResponse` extraction, the WebSocket/REST client protocol against fakes, the tab-audio capturer (PCM conversion, socket protocol, lifecycle), the audio relay (offscreen orchestration, per-tab state) and the live audio cue box (timers, bilingual mode, bounds).
 
 ## Privacy and security
 
 - Translation runs entirely on your machine; no subtitle text is ever sent anywhere except to your own localhost processes (Ollama or the in-process NLLB engine).
-- The Phase 3 backend binds to 127.0.0.1 only, and CORS accepts just Chrome extensions and local dev pages.
-- The extension requests only the `storage` permission plus youtube.com/localhost host permissions; every network byte it sends goes to 127.0.0.1.
+- The backend binds to `127.0.0.1` by default; CORS allows Chrome-extension origins and local development origins. Do not expose the server on a public interface.
+- The extension declares `storage`, `tabCapture`, and `offscreen` permissions, plus YouTube and localhost host permissions. It contacts YouTube to load the watch page/caption track, and sends captured subtitle/audio content only to the local backend for processing; it does not send that content to a cloud translation or transcription provider.
 - Subtitle uploads are capped at 2 MB; sessions and the translation cache are bounded, so memory stays predictable.
-- Model weights, environment files, and `backend/config.json` are git-ignored by default.
+- Model weights, generated model artifacts, environment files, and `backend/config.json` are git-ignored by default.
 - The NLLB-200 weights are licensed CC-BY-NC 4.0 (non-commercial). TranslateGemma is under the Gemma Terms of Use. Review both if your use is commercial.
 
 ## Project structure
@@ -295,11 +295,11 @@ PersianFlow/
 │   │   ├── subtitles/             # models, parsers, grouping, splitter,
 │   │   │                          # cache, service (Phase 2)
 │   │   ├── server/                # FastAPI app, registry, routes, sessions
-│   │   │                          # (Phase 3, localhost-only)
+│   │   │                          # (defaults to localhost)
 │   │   └── utils/                 # language codes
 │   ├── scripts/                   # benchmark, model download/conversion,
 │   │                              # run_server
-│   ├── tests/                     # 156 tests (mocked engines)
+│   ├── tests/                     # 213 backend tests
 │   ├── results/                   # benchmark reports (JSON)
 │   ├── config.example.json
 │   ├── requirements.txt
@@ -310,7 +310,7 @@ PersianFlow/
 │   │                              # cue-store, overlay, backend-client, main
 │   ├── background/                # service worker (badge + status relay)
 │   ├── popup/                     # status + controls + appearance
-│   ├── tests/                     # 79 Node unit tests (no dependencies)
+│   ├── tests/                     # 111 Node unit tests (no dependencies)
 │   ├── tools/make_icons.py        # stdlib-only icon generator
 │   └── icons/                     # generated PNGs (git-ignored)
 ├── models/                        # downloaded models (git-ignored)
