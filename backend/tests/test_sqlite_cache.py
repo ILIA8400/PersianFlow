@@ -41,6 +41,15 @@ def test_keys_include_language_pair(cache_path):
     assert c.get("Hello", "en", "de") is None
 
 
+def test_cache_namespace_isolates_engine_results(cache_path):
+    c = SqliteTranslationCache(cache_path)
+    c.put("same sentence", "en", "fa", "translation from Ollama",
+          namespace="ollama")
+    assert c.get("same sentence", "en", "fa", namespace="nllb") is None
+    assert c.get("same sentence", "en", "fa",
+                 namespace="ollama") == "translation from Ollama"
+
+
 def test_lru_eviction_respects_max_entries(cache_path):
     c = SqliteTranslationCache(cache_path, max_entries=3)
     for i in range(5):
@@ -124,6 +133,37 @@ def test_server_translations_survive_restart(tmp_path):
         r2 = c2.post("/api/translate", json={"text": "Hello world"}).json()
         assert r2["cached"] is True
         assert r2["translation"] == r1["translation"]
+
+
+def test_server_cache_isolated_when_switching_engines(tmp_path, monkeypatch):
+    """The same input must be translated by the selected engine, not another engine's cache."""
+    from app.engines.mock_engine import MockTranslationEngine
+
+    def fake_create_engine(name, config, **kwargs):
+        engine = MockTranslationEngine(prefix=f"[{name}] ")
+        engine.name = name
+        return engine
+
+    monkeypatch.setattr("app.server.registry.create_engine", fake_create_engine)
+    cfg = AppConfig(
+        default_engine="mock",
+        cache=CacheSettings(enabled=True,
+                            sqlite_path=str(tmp_path / "engine-cache.sqlite")),
+    )
+    with TestClient(create_app(cfg)) as client:
+        first = client.post("/api/translate",
+                            json={"text": "A sentence not in the phrase book."})
+        second = client.post("/api/translate",
+                             json={"text": "A sentence not in the phrase book.",
+                                   "engine": "nllb"})
+        repeated = client.post("/api/translate",
+                               json={"text": "A sentence not in the phrase book.",
+                                     "engine": "nllb"})
+
+    assert first.status_code == second.status_code == repeated.status_code == 200
+    assert first.json()["translation"] != second.json()["translation"]
+    assert second.json()["cached"] is False
+    assert repeated.json()["cached"] is True
 
 
 def test_server_default_stays_in_memory_when_disabled(tmp_path):
