@@ -26,7 +26,7 @@ def test_unknown_engine_is_rejected_by_argparse():
 
 def test_mock_translate_single(capsys):
     assert main(["--engine", "mock", "Hello world"]) == 0
-    assert capsys.readouterr().out.strip() == "\u0633\u0644\u0627\u0645 \u062f\u0646\u06cc\u0627"
+    assert capsys.readouterr().out.strip() == "سلام دنیا"
 
 
 def test_mock_translate_unknown_text(capsys):
@@ -36,14 +36,14 @@ def test_mock_translate_unknown_text(capsys):
 
 def test_mock_context_flag(capsys):
     assert main(["--engine", "mock", "--context", "previous line", "Hello"]) == 0
-    assert capsys.readouterr().out.strip() == "\u0633\u0644\u0627\u0645"
+    assert capsys.readouterr().out.strip() == "سلام"
 
 
 def test_mock_file_mode_preserves_blank_lines_and_order(tmp_path, capsys):
     corpus = tmp_path / "subs.txt"
     corpus.write_text("Hello\n\nThank you\n", encoding="utf-8")
     assert main(["--engine", "mock", "--file", str(corpus)]) == 0
-    assert capsys.readouterr().out.splitlines() == ["\u0633\u0644\u0627\u0645", "", "\u0645\u0645\u0646\u0648\u0646"]
+    assert capsys.readouterr().out.splitlines() == ["سلام", "", "ممنون"]
 
 
 def test_mock_file_mode_stats(tmp_path, capsys):
@@ -74,8 +74,8 @@ def test_interactive_mode(monkeypatch, capsys):
     code = main(["--engine", "mock", "--interactive"])
     captured = capsys.readouterr()
     assert code == 0
-    assert "\u0633\u0644\u0627\u0645" in captured.out
-    assert "\u0645\u0645\u0646\u0648\u0646" in captured.out
+    assert "سلام" in captured.out
+    assert "ممنون" in captured.out
 
 
 def test_default_engine_unavailable_exit_code(monkeypatch, tmp_path, capsys):
@@ -147,7 +147,7 @@ def test_subtitles_mode_single_cue_uses_phrase_book(tmp_path, capsys):
                    encoding="utf-8")
     assert main(["--engine", "mock", "--subtitles", str(srt)]) == 0
     out = capsys.readouterr().out
-    assert "\u0633\u0644\u0627\u0645 \u062f\u0646\u06cc\u0627" in out          # known mock phrase, translated in place
+    assert "سلام دنیا" in out          # known mock phrase, translated in place
 
 
 def test_subtitles_mode_stats(tmp_path, capsys):
