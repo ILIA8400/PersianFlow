@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PersianFlow</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="1" y="1" width="22" height="22" rx="6" fill="url(#g)"/>
+        <path d="M6.5 7.5h11a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-6l-3.4 2.8.9-2.8H6.5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z"
+              fill="#ffffff"/>
+        <rect x="7.2" y="10.4" width="9.6" height="1.6" rx="0.8" fill="#0f172a"/>
+        <rect x="9.4" y="13.2" width="5.2" height="1.6" rx="0.8" fill="#0f172a"/>
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#2dd4bf"/>
+            <stop offset="1" stop-color="#4f46e5"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <div>
+        <h1>PersianFlow</h1>
+        <p class="sub">Local Persian subtitles for YouTube</p>
+      </div>
+    </div>
+    <label class="switch" title="Enable or disable the overlay on YouTube">
+      <input type="checkbox" id="enabled">
+      <span class="slider"></span>
+    </label>
+  </header>
+
+  <div id="preview-banner" class="banner" hidden>
+    Preview mode — running outside Chrome with sample data.
+  </div>
+
+  <section class="card" aria-label="Status">
+    <h2>Status</h2>
+    <div class="row">
+      <span class="label">Backend</span>
+      <span class="value"><span id="backend-dot" class="dot"></span><span id="backend-text">Checking…</span></span>
+    </div>
+    <div class="row">
+      <span class="label">Engine</span>
+      <span class="value" id="engine-text">—</span>
+    </div>
+    <div class="row">
+      <span class="label">Page</span>
+      <span class="value" id="page-text">—</span>
+    </div>
+    <div class="progress-wrap" id="progress-wrap" hidden>
+      <div class="progress"><div id="progress-bar"></div></div>
+      <span id="progress-text" class="mini"></span>
+    </div>
+    <div class="error" id="error-text" hidden></div>
+  </section>
+
+  <section class="card" aria-label="Controls">
+    <h2>Translation</h2>
+    <div class="field">
+      <label for="engine-select">Engine</label>
+      <select id="engine-select">
+        <option value="default">Server default</option>
+        <option value="ollama">Ollama (TranslateGemma 4B)</option>
+        <option value="nllb">NLLB-600M (INT8, fast)</option>
+        <option value="mock">Mock (offline demo)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="overlay-mode">Overlay</label>
+      <select id="overlay-mode">
+        <option value="translation">Persian only</option>
+        <option value="bilingual">English + Persian</option>
+      </select>
+    </div>
+    <button id="retranslate" class="button" title="Drop the cached translation of the current video and translate again with the selected engine">
+      Re-translate this video
+    </button>
+  </section>
+
+  <section class="card" aria-label="Appearance">
+    <h2>Appearance</h2>
+    <div class="field">
+      <label for="font-preset">Font</label>
+      <select id="font-preset">
+        <option value="system">System UI</option>
+        <option value="segoe">Segoe UI</option>
+        <option value="tahoma">Tahoma</option>
+        <option value="vazir">Vazirmatn (if installed)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="font-size">Font size <span class="mini" id="font-size-value"></span></label>
+      <input type="range" id="font-size" min="10" max="72" step="1">
+    </div>
+    <div class="field">
+      <label for="offset-y">Distance from edge <span class="mini" id="offset-y-value"></span></label>
+      <input type="range" id="offset-y" min="0" max="400" step="2">
+    </div>
+    <div class="field">
+      <label for="bg-opacity">Background opacity <span class="mini" id="bg-opacity-value"></span></label>
+      <input type="range" id="bg-opacity" min="0" max="100" step="5">
+    </div>
+    <div class="field">
+      <label for="position">Anchor</label>
+      <select id="position">
+        <option value="bottom">Bottom (above the control bar)</option>
+        <option value="top">Top</option>
+      </select>
+    </div>
+    <div class="field two-cols">
+      <div>
+        <label for="text-color">Text</label>
+        <input type="color" id="text-color">
+      </div>
+      <div>
+        <label for="bg-color">Background</label>
+        <input type="color" id="bg-color">
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Local server: <a href="http://127.0.0.1:8000/api/docs" target="_blank">127.0.0.1:8000</a></span>
+    <span class="mini">nothing leaves your machine</span>
+  </footer>
+
+  <script src="../content/settings.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
