@@ -1,189 +1,195 @@
 # Architecture
 
-This document describes the PersianFlow architecture as implemented in
-Phases 1-4, plus the planned structure of the later phases so the
-foundation can be judged against the whole product.
+PersianFlow is a local English-to-Persian subtitle translation system. All six
+development phases are implemented: translation engines, subtitle processing,
+the local API, the Chrome extension, audio transcription, and an optional
+persistent cache.
 
 ## Design principles
 
-1. **Local-only.** Subtitle text and audio must never be sent to cloud
-   services. The only network calls in the codebase target `localhost`
-   (Ollama) or Hugging Face **once**, to download model weights.
-2. **Cheap hardware first.** Every model-facing decision is measured on the
-   target class of hardware (CPU-only, ~12 GB RAM). See
-   `docs/model-benchmarks.md` for the measurements.
-3. **Interchangeable engines.** Business logic depends on the
-   `TranslationEngine` interface only, never on Ollama, CTranslate2, or a
-   specific model.
-4. **Small focused modules.** No speculative abstraction; the only interfaces
-   are the ones the requirements demand (translation engines now, speech
-   recognition in Phase 5).
+1. **Local processing.** Translation and speech recognition run on the user's
+   machine. The extension loads YouTube pages and caption resources from
+   YouTube, then sends caption/audio content to the local PersianFlow backend;
+   it does not use a cloud translation or transcription API.
+2. **CPU-friendly defaults.** NLLB INT8 and faster-whisper INT8 support
+   CPU-only machines. Model choice and performance should be checked against
+   the target hardware; see [model benchmarks](model-benchmarks.md).
+3. **Interchangeable engines.** Translation and ASR implementations sit
+   behind small interfaces and are created through factories/registries.
+4. **Bounded resource use.** Upload sizes, live audio queues, subtitle
+   sessions, and both cache layers have configured limits.
 
-## Components (Phase 1)
-
-```
-app/
-├── cli.py              # argparse entry point, exit codes, stats
-├── core/
-│   ├── config.py       # layered configuration (dataclasses + JSON file)
-│   ├── prompts.py      # versioned prompt templates + validation
-│   ├── factory.py      # engine name -> engine instance
-│   └── errors.py       # AppError -> ConfigError / EngineError -> ...
-├── engines/
-│   ├── base.py         # TranslationEngine ABC + input validation
-│   ├── ollama_engine.py     # OllamaTranslationEngine (TranslateGemma)
-│   ├── ct2_nllb_engine.py   # CTranslate2NllbEngine (NLLB-200 INT8)
-│   └── mock_engine.py       # deterministic offline engine
-└── utils/
-    └── lang_codes.py   # ISO 639-1 <-> FLORES-200 mapping, aliases
-```
-
-### TranslationEngine contract
-
-```python
-class TranslationEngine(ABC):
-    def load(self) -> None: ...        # prepare, idempotent, lazy-loadable
-    def unload(self) -> None: ...      # release resources, idempotent
-    def is_loaded(self) -> bool: ...
-    def translate(self, text, source_language, target_language,
-                  context=None) -> str: ...
-    def translate_batch(self, texts, ..., contexts=None) -> list[str]: ...
-    def info(self) -> dict: ...        # status for CLI/benchmark/API
-```
-
-- `translate` returns **only** the translated text (no commentary) and
-  raises `ValueError` for invalid input, `EngineNotAvailableError` when the
-  backend/model is unreachable, and `TranslationFailedError` for request
-  failures. The error hierarchy lives in `core/errors.py` so the future API
-  layer can map them to HTTP codes without engine knowledge.
-- `translate_batch` has a correct default implementation (sequential);
-  engines with real batching (CTranslate2) override it. Batching is the
-  single largest performance lever measured so far (3.8x on 2 cores).
-
-### Engines
-
-**OllamaTranslationEngine** talks to a local Ollama server over HTTP
-(`/api/tags` for health/model checks, `/api/generate` for translation).
-Model lifecycle belongs to the Ollama server process: `load()` verifies
-reachability and model presence; `unload()` only clears local readiness
-(freeing weights is done via `ollama stop <model>`, exposed later as a model
-management control). It renders prompts from `core/prompts.py` and sets
-`temperature=0` plus an optional `num_thread` cap.
-
-**CTranslate2NllbEngine** loads NLLB-200-distilled-600M INT8 in-process via
-CTranslate2 (`device=cpu`, `compute_type=int8`, `inter_threads=1`,
-configurable `intra_threads`). Heavy imports are lazy so Ollama-only users
-do not pay for ctranslate2/transformers. Tokenization is explicit and
-tokenizer-agnostic:
-
-- source sequence: `[eng_Latn] <tokens> [</s>]` (FLORES-200 source code)
-- target sequence: `pes_Arab` prefix supplied as `target_prefix` and stripped
-  from the hypothesis before detokenization
-- string tokens <-> ids conversion is done explicitly because slow
-  (sentencepiece) and fast tokenizers differ across transformers versions
-
-NLLB is sentence-level, so the `context` parameter is accepted (interface
-compliance) and ignored; contextual translation is an Ollama/TranslateGemma
-strength (prompt `v2`).
-
-**MockTranslationEngine** translates a handful of known phrases and prefixes
-everything else with `[mock] `, enabling full offline demos and tests
-without any model.
-
-### Prompt system
-
-`core/prompts.py` keeps **versioned** templates in a registry:
-
-- `v1` — the official TranslateGemma prompt from Google's prompt guide,
-  including the required two blank lines before the source text.
-- `v2` — same structure plus subtitle guidance (concise, preserve names and
-  technical terms) and an optional `{CONTEXT_BLOCK}` for previously
-  translated lines.
-- custom templates load from a file and are validated: they must contain
-  `{TEXT}` and may only use the known placeholders.
-
-The active version is a config key, and the version identifier becomes part
-of the Phase 2 cache key, so a prompt change can automatically invalidate
-cached translations.
-
-### Configuration
-
-Layered: built-in defaults → optional `backend/config.json` → CLI flags.
-Unknown keys are rejected loudly. Relative paths resolve against the project
-root (parent of `backend/`), so the default NLLB path works regardless of
-the working directory, and from any config file location. An explicitly
-requested config file that does not exist is an error, not a silent default.
-
-## Extension (Phase 4, implemented)
+## High-level component map
 
 ```
-Chrome extension (MV3, no build step)                Python backend (Phase 3)
-┌────────────────────────────────┐                  ┌──────────────────────┐
-│ content/main.js (orchestration) │                  │ FastAPI on 127.0.0.1  │
-│  ├ caption-capture.js          │  REST + WS       │  /api/health,models   │
-│  │  strategy A: timedtext json3 ───────────────►  │  /api/translate       │
-│  │  strategy B: DOM observer     │  VTT doc         │  /ws/subtitles        │
-│  ├ video-sync.js (currentTime)  │◄─────────────── │  sessions (bounded)    │
-│  ├ cue-store.js (dedupe+LRU)   │  cues+progress   │                        │
-│  └ overlay.js (RTL, settings)  │                  │  subtitle pipeline +   │
-│ background: badge, status      │                  │  engines (Phase 1/2)   │
-│ popup: status, engine, looks   │                  └──────────────────────┘
-└────────────────────────────────┘
+CLI (backend/app/cli.py) ───────────────┐
+                                        ▼
+Chrome extension ── localhost REST/WS ─► FastAPI server
+  ├─ timedtext / live captions             ├─ translation engine registry
+  ├─ synchronized Persian overlay          ├─ ASR engine registry
+  └─ tab audio capture (optional)          ├─ subtitle pipeline
+                                           ├─ bounded session store
+                                           └─ memory / SQLite cache
 ```
 
-- **Caption acquisition** prefers the timedtext JSON API (no player DOM,
-  complete cue list, works with CC off) and falls back to a live DOM
-  caption observer with four selector candidates. All YouTube-specific
-  knowledge is confined to `caption-capture.js`.
-- **Synchronization** reads `video.currentTime` only — an rAF loop plus
-  video events select the active cue, so pause, seek, speed changes and
-  SPA navigation need no special-casing; stale async jobs are invalidated
-  by a per-navigation sequence number.
-- **Duplicate suppression** layers a per-video `TranslationIndex` and a
-  `VideoSessionCache` (videoId+engine → backend session id, LRU) on top
-  of the backend's translation cache, so nothing is translated twice.
-- **Overlay** renders inside the player container (survives fullscreen)
-  and re-fits on resize; appearance settings sync live through
-  `chrome.storage`.
+## Translation subsystem
 
-## Planned architecture (Phases 5–6)
+The `TranslationEngine` interface is implemented by:
 
+| Engine | Implementation | Notes |
+|---|---|---|
+| `ollama` | Ollama + TranslateGemma 4B | Calls a local Ollama service; Ollama manages model residency. |
+| `nllb` | NLLB-200-distilled-600M via CTranslate2 | INT8 CPU inference, in-process loading, real batch translation. |
+| `mock` | Deterministic mock engine | Offline demos and tests; no model download required. |
+
+The engine factory in `backend/app/core/factory.py` and the server-side
+registry in `backend/app/server/registry.py` create engines lazily. The
+registry keeps one instance per engine name. NLLB can be unloaded after a
+large request when `server.auto_unload` is enabled. Ollama model memory is
+managed by the separate Ollama service.
+
+### Prompts
+
+`backend/app/core/prompts.py` provides versioned TranslateGemma prompts:
+
+- `v1`: official TranslateGemma-style instruction format.
+- `v2`: subtitle-oriented wording, concise output, and optional previous-line
+  context.
+- Custom prompt files: validated for required and supported placeholders.
+
+Prompts are used by the Ollama engine. NLLB is sentence-level and ignores
+context by design.
+
+## Subtitle pipeline and cache
+
+Files flow through the subtitle service:
+
+1. Parse SRT/VTT into cues with integer-millisecond timestamps.
+2. Group adjacent cues to provide translation context and reduce requests.
+3. Translate each group once, consulting the cache first.
+4. Split each group translation back across the original cues.
+5. Write SRT/VTT while preserving cue order and timestamps.
+
+The cache has two implementations behind the same `get/put` surface:
+
+- **Memory LRU** (`TranslationCache`): fast, bounded, and used by default.
+- **SQLite LRU** (`SqliteTranslationCache`): persistent across restarts,
+  enabled with `cache.enabled: true`; `CacheStack` places memory in front of
+  SQLite and promotes disk hits into memory.
+
+Cache entries are scoped by an engine/configuration namespace in addition to
+source language, target language, and normalized text. The namespace includes
+the engine identity/configuration and fingerprints the prompt template when
+the engine uses one. This prevents a result produced by one model or prompt
+from being reused for another engine configuration.
+
+## Local FastAPI backend
+
+Run from the `backend` directory:
+
+```bat
+python scripts\run_server.py
 ```
-Audio mode inside the extension (Phase 5)      Python backend
-┌────────────────────────────────────┐          ┌────────────────────┐
-│ chrome.tabCapture audio chunks     │  WS PCM  │ /api/transcribe     │
-│  → chunked delivery (bounded)    ───────►  │ asr/faster-whisper   │
-│  → VAD-gated (optional Silero)    │  text   │  (base.en INT8 CPU)  │
-│ overlay reuses Phase 4 renderer  ◄───────  │ → subtitle pipeline   │
-└────────────────────────────────────┘          └────────────────────┘
+
+The server defaults to `127.0.0.1:8000`. The launcher exposes `--host` and
+`--port`; keep the default loopback host for local-only operation.
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/health` and `/health` | GET | Health and default-engine summary. |
+| `/api/models` | GET | Translation engines and load state. |
+| `/api/translate` | POST | Translate one text segment. |
+| `/api/translate/subtitles` | POST | Translate SRT/VTT supplied as JSON or multipart file. |
+| `/api/subtitles/sessions` | POST / GET | Create a bounded cue session or retrieve it by ID. |
+| `/ws/subtitles` | WebSocket | Stream grouped subtitle translation progress or replay a session. |
+| `/api/asr` | GET | ASR engines and load state. |
+| `/api/transcribe` | POST | Transcribe WAV audio; can optionally translate the segments. |
+| `/ws/transcribe` | WebSocket | Receive PCM audio frames and stream recognized/translated cues. |
+
+Subtitle request bodies are capped by `server.max_body_bytes` (2 MiB by
+default). Audio uploads are capped by `asr.max_audio_mb` (20 MiB by default).
+The server keeps a bounded session store (`server.max_sessions`, default 50)
+with a configurable TTL (default 6 hours).
+
+CORS is restricted to Chrome-extension origins and localhost development
+origins. This is an additional browser-origin control, not a substitute for
+keeping the API bound to loopback.
+
+## Audio transcription subsystem
+
+The ASR interface is implemented by:
+
+| Engine | Purpose |
+|---|---|
+| `whisper` | faster-whisper, `base.en` by default, INT8 CPU configuration. |
+| `mock` | Offline ASR test/demo engine with deterministic voice-activity behavior. |
+
+The audio pipeline accepts WAV files through `/api/transcribe` and live PCM
+frames through `/ws/transcribe`. Input audio is normalized to 16 kHz mono.
+The live path uses VAD-based chunking and bounded queues; when the queue is
+full, old frames can be dropped and the client is notified through a
+backpressure message. The `asr.max_chunk_seconds` and `asr.queue_frames`
+settings bound in-flight audio.
+
+## Chrome extension
+
+The extension is Manifest V3 and has no build step.
+
+- **Caption strategy A:** reads the YouTube watch-page player response,
+  selects an English timedtext track, and parses the JSON3 cue list. This
+  path can work with YouTube's CC display turned off when a timedtext track
+  is available.
+- **Caption strategy B:** observes rendered player captions as a fallback.
+  The user must enable YouTube CC for this path.
+- **Subtitle translation:** sends the collected cues to the local
+  `/ws/subtitles` endpoint, displays progress, and stores/replays backend
+  sessions.
+- **Synchronization and display:** follows `video.currentTime`, supports
+  pause/seek/playback-speed changes and SPA navigation, and renders an RTL
+  overlay with configurable appearance and bilingual mode.
+- **Audio mode:** with the user's toggle enabled, captures tab audio through
+  `chrome.tabCapture` and an offscreen document, resamples to 16 kHz mono PCM,
+  and streams it to the local `/ws/transcribe` endpoint. Recognized segments
+  appear in a live RTL cue box.
+
+The manifest declares the `storage`, `tabCapture`, and `offscreen`
+permissions. It also declares host permissions for YouTube and the local
+backend (`127.0.0.1` / `localhost`).
+
+## Privacy and security boundaries
+
+- The extension contacts YouTube to load the video page and, when available,
+  its caption track. This is normal source-video/caption retrieval.
+- Captured captions and audio sent for translation/transcription are sent to
+  the local PersianFlow backend. No cloud translation or transcription
+  provider is involved.
+- The backend defaults to loopback binding. Do not override `--host` with a
+  public or LAN-facing interface unless you deliberately intend to expose it
+  and have added appropriate security controls.
+- The NLLB model download script retrieves model assets from Hugging Face;
+  Ollama downloads its model separately. Model weights and local config
+  files are not committed to the repository.
+- The NLLB model has a non-commercial license; TranslateGemma is governed by
+  the Gemma Terms of Use. Check the original terms before commercial use.
+
+## Tests
+
+Backend tests use mocked model/ASR dependencies so the suite can run without
+downloading large model weights. Extension tests use Node's built-in test
+runner and do not require npm packages.
+
+From `backend/`:
+
+```bat
+pip install -r requirements-dev.txt
+python -m pytest tests -q
 ```
 
-- **Subtitle service (Phase 2):** parse SRT/VTT into `Segment(index, start,
-  end, text)`, translate segments (optionally grouped for context), restore
-  original boundaries and timestamps exactly, emit translated SRT/VTT.
-  Long segments are split on sentence boundaries for translation and
-  re-timed proportionally; timestamps are never discarded.
-- **Cache service (Phase 2/6):** in-memory LRU now; SQLite keyed by
-  `hash(source_text, source_lang, target_lang, model_id, prompt_version)`
-  is the Phase 6 persistence upgrade. Cache hits avoid both latency and
-  RAM churn on repeated segments.
-- **FastAPI backend (Phase 3):** binds to `127.0.0.1` only; CORS restricted
-  to the extension origin; request validation via Pydantic; size-limited
-  uploads; engine lifecycle endpoints (`/api/models` with load/unload) so
-  heavy models are not kept in RAM when unused.
-- **Chrome extension (Phase 4):** implemented as described above; see
-  [docs/phase-4.md](phase-4.md) for the module map and acceptance notes.
-- **Audio mode (Phase 5):** `tabCapture` → chunked PCM over WebSocket →
-  faster-whisper (`base.en`, INT8, CPU) bounded queue → translate →
-  overlay. VAD (Silero) optional to skip silence. Bounded queues and
-  backpressure prevent RAM exhaustion; whisper and translation models are
-  never loaded at the same time on 12 GB systems without explicit control.
+From the repository root:
 
-## Security notes
+```bat
+node --test extension\tests\*.test.js
+```
 
-- The backend binds to localhost only and never exposes a public port.
-- No shell command execution anywhere in the translation path.
-- Model weights, `backend/config.json`, and env files are git-ignored.
-- The Phase 4 extension requests exactly two permissions (`storage`, plus
-  host permissions for youtube.com and localhost) — see the permission
-  table in [extension/README.md](../extension/README.md).
+See [the development roadmap](development-roadmap.md) and the phase reports
+for acceptance criteria and implementation history.
