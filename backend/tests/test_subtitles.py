@@ -201,6 +201,22 @@ def test_translate_one_uses_cache():
     assert other != a
 
 
+def test_service_cache_isolated_by_engine():
+    cache = TranslationCache()
+    first_engine = MockTranslationEngine(prefix="[first] ")
+    second_engine = MockTranslationEngine(prefix="[second] ")
+    second_engine.name = "second"
+
+    first = SubtitleTranslationService(first_engine, cache=cache)
+    second = SubtitleTranslationService(second_engine, cache=cache)
+
+    first_result = first.translate_one("A sentence not in the phrase book.", "en", "fa")
+    second_result = second.translate_one("A sentence not in the phrase book.", "en", "fa")
+
+    assert first_result != second_result
+    assert second.cache_hits == 0
+
+
 def test_cache_lru_eviction():
     cache = TranslationCache(max_entries=2)
     cache.put("a", "en", "fa", "۱")
