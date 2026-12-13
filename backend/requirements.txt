@@ -12,3 +12,8 @@ sentencepiece>=0.1.99
 fastapi>=0.110
 uvicorn>=0.29
 python-multipart>=0.0.9
+
+# Phase 5 audio mode (ASR). Optional: without it the server still runs the
+# subtitle pipeline; /api/transcribe and /ws/transcribe accept "asr": "mock".
+faster-whisper>=1.0
+numpy>=1.26

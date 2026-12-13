@@ -77,6 +77,42 @@ class ServerSettings:
 
 
 @dataclass
+class AsrSettings:
+    """Audio mode settings (Phase 5: faster-whisper ASR).
+
+    ``whisper_model`` accepts any faster-whisper size (base.en, small.en,
+    ...). Audio-specific bounds (upload cap, max speech chunk) keep memory
+    predictable during long playback, mirroring the subtitle caps.
+    """
+
+    engine: str = "whisper"                 # whisper | mock
+    whisper_model: str = "base.en"
+    model_dir: str = "models/whisper"       # where weights are downloaded
+    device: str = "cpu"
+    compute_type: str = "int8"
+    beam_size: int = 1
+    cpu_threads: int = 2
+    vad_filter: bool = True                  # Silero VAD inside faster-whisper
+    max_chunk_seconds: float = 12.0          # longest speech chunk buffered
+    max_audio_mb: int = 20                   # WAV upload cap for /api/transcribe
+    queue_frames: int = 64                   # bounded PCM frames per WS session
+
+
+@dataclass
+class CacheSettings:
+    """Persistent translation cache settings (Phase 6).
+
+    When enabled, the in-memory LRU is backed by an SQLite store that
+    survives restarts; entries are looked up by the same (source, target,
+    normalized text) key used by the in-memory cache.
+    """
+
+    enabled: bool = False                    # opt-in: default stays in-memory
+    sqlite_path: str = "backend/cache/translation-cache.sqlite"
+    max_entries: int = 65536                 # rows kept after compaction
+
+
+@dataclass
 class AppConfig:
     default_engine: str = "ollama"
     source_language: str = "en"
@@ -87,6 +123,8 @@ class AppConfig:
     nllb: NllbSettings = field(default_factory=NllbSettings)
     limits: LimitsSettings = field(default_factory=LimitsSettings)
     server: ServerSettings = field(default_factory=ServerSettings)
+    asr: AsrSettings = field(default_factory=AsrSettings)
+    cache: CacheSettings = field(default_factory=CacheSettings)
 
 
 def load_config(path: Optional[str] = None) -> AppConfig:
@@ -108,7 +146,7 @@ def load_config(path: Optional[str] = None) -> AppConfig:
 
         config = AppConfig()
         for key, value in raw.items():
-            if key in {"ollama", "nllb", "limits", "server"}:
+            if key in {"ollama", "nllb", "limits", "server", "asr", "cache"}:
                 _merge_section(key, getattr(config, key), value)
             elif hasattr(config, key):
                 setattr(config, key, value)
@@ -120,6 +158,11 @@ def load_config(path: Optional[str] = None) -> AppConfig:
     # points at <project root>/models/... regardless of the working directory.
     if config.nllb.model_path:
         config.nllb.model_path = str(_resolve(config.nllb.model_path, config_path))
+    if config.asr.model_dir:
+        config.asr.model_dir = str(_resolve(config.asr.model_dir, config_path))
+    if config.cache.sqlite_path:
+        config.cache.sqlite_path = str(_resolve(config.cache.sqlite_path,
+                                                config_path))
     if config.custom_prompt_file:
         config.custom_prompt_file = str(_resolve(config.custom_prompt_file, config_path))
     return config

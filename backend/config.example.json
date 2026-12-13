@@ -32,5 +32,23 @@
     "max_sessions": 50,
     "session_ttl_seconds": 21600,
     "auto_unload": false
+  },
+  "asr": {
+    "engine": "whisper",
+    "whisper_model": "base.en",
+    "model_dir": "models/whisper",
+    "device": "cpu",
+    "compute_type": "int8",
+    "beam_size": 1,
+    "cpu_threads": 2,
+    "vad_filter": true,
+    "max_chunk_seconds": 12.0,
+    "max_audio_mb": 20,
+    "queue_frames": 64
+  },
+  "cache": {
+    "enabled": false,
+    "sqlite_path": "backend/cache/translation-cache.sqlite",
+    "max_entries": 65536
   }
 }
