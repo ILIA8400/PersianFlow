@@ -1,0 +1,326 @@
+/**
+ * PersianFlow extension — popup logic.
+ *
+ * Talks to three sources of truth:
+ *   - chrome.storage.sync  : user settings (this file is the only writer
+ *     while the popup is open; content scripts react via storage.onChanged);
+ *   - the local backend    : /api/health + /api/models (CORS allows the
+ *     extension origin);
+ *   - the content script   : chrome.tabs.sendMessage pf-get-status and
+ *     live "pf-status" runtime messages for the current tab.
+ *
+ * When opened outside Chrome (file preview), a small in-memory mock keeps
+ * the page renderable so the UI can be inspected without installing the
+ * extension. The banner makes that state unmistakable.
+ */
+(function () {
+  "use strict";
+
+  var BASE_URL = "http://127.0.0.1:8000";
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var settingsMod = window.PersianFlow ? window.PersianFlow.settings : null;
+
+  // ------------------------------------------------------------------ //
+  // environment: real chrome APIs or the preview mock                    //
+  // ------------------------------------------------------------------ //
+  function createPreviewEnvironment() {
+    var store = {};
+    Object.keys(settingsMod.DEFAULTS).forEach(function (key) {
+      store[key] = settingsMod.DEFAULTS[key];
+    });
+    return {
+      preview: true,
+      storage: {
+        get: function () { return Promise.resolve(Object.assign({}, store)); },
+        set: function (patch) { Object.assign(store, patch || {}); return Promise.resolve(); }
+      },
+      health: {
+        status: "ok",
+        version: "1.0.0",
+        default_engine: "nllb",
+        engines: ["ollama", "nllb", "mock"]
+      },
+      models: {
+        default_engine: "nllb",
+        engines: [
+          { name: "mock", description: "Offline test double", loaded: true, active_default: false },
+          { name: "nllb", description: "NLLB-600M via CTranslate2 INT8 (light, ~1.4 GB RAM)", loaded: true, active_default: true },
+          { name: "ollama", description: "TranslateGemma 4B served by Ollama (higher quality, ~8 GB RAM)", loaded: false, active_default: false }
+        ]
+      },
+      tabStatus: {
+        phase: "ready",
+        strategy: "timedtext",
+        cached: false,
+        videoId: "dQw4w9WgXcQ",
+        engine: "nllb",
+        counts: { source: 412, translated: 412 },
+        progress: null,
+        error: null
+      },
+      sendToTab: function () { return Promise.resolve(null); },
+      watchRuntimeMessages: function () {}
+    };
+  }
+
+  function createChromeEnvironment() {
+    return {
+      preview: false,
+      storage: window.chrome ? chrome.storage.sync : null,
+      sendToTab: function (message) {
+        return new Promise(function (resolve) {
+          chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
+            var tab = tabs && tabs[0];
+            if (!tab || !tab.id) { resolve(null); return; }
+            chrome.tabs.sendMessage(tab.id, message, function (response) {
+              void chrome.runtime.lastError; // absent content script
+              resolve(response || null);
+            });
+          });
+        });
+      },
+      watchRuntimeMessages: function (handler) {
+        chrome.runtime.onMessage.addListener(function (msg) {
+          if (msg && msg.type === "pf-status") { handler(msg.payload); }
+        });
+      }
+    };
+  }
+
+  var env = null;
+
+  // ------------------------------------------------------------------ //
+  // backend polling                                                     //
+  // ------------------------------------------------------------------ //
+  function fetchJson(url) {
+    return fetch(url).then(function (res) {
+      if (!res.ok) { throw new Error("HTTP " + res.status); }
+      return res.json();
+    });
+  }
+
+  function refreshBackend(envRef) {
+    var done = function (data) { renderBackend(data ? { up: true, data: data } : { up: false }); };
+    if (envRef.preview) {
+      done({ health: envRef.health, models: envRef.models });
+      return;
+    }
+    Promise.all([
+      fetchJson(BASE_URL + "/api/health").catch(function () { return null; }),
+      fetchJson(BASE_URL + "/api/models").catch(function () { return null; })
+    ]).then(function (results) {
+      var up = results[0] !== null;
+      renderBackend({
+        up: up,
+        data: up ? { health: results[0], models: results[1] || results[0] } : null
+      });
+    });
+  }
+
+  // ------------------------------------------------------------------ //
+  // rendering                                                           //
+  // ------------------------------------------------------------------ //
+  var PHASE_TEXT = {
+    starting: "Starting…",
+    "not-watch-page": "No YouTube watch page open",
+    disabled: "Disabled",
+    locating: "Looking for the player…",
+    capturing: "Reading caption track…",
+    translating: "Translating…",
+    "live-capture": "Live caption capture (enable CC)",
+    ready: "Ready",
+    "backend-down": "Local server unreachable",
+    error: "Error — see details below"
+  };
+
+  var state = { backend: null, tabStatus: null, settings: null };
+
+  function renderBackend(info) {
+    state.backend = info;
+    var dot = $("backend-dot");
+    var text = $("backend-text");
+    if (!info || !info.up) {
+      dot.className = "dot down";
+      text.textContent = "Offline — run: python scripts\\run_server.py";
+      return;
+    }
+    dot.className = "dot up";
+    var health = info.data.health || {};
+    text.textContent = "Online · default engine: " +
+      (health.default_engine || "?");
+
+    var models = info.data.models;
+    if (models && Array.isArray(models.engines)) {
+      var parts = models.engines.map(function (engine) {
+        return engine.name + (engine.loaded ? " (loaded)" : "");
+      });
+      $("engine-text").textContent = parts.join(", ");
+    }
+  }
+
+  function renderTabStatus(tabStatus) {
+    state.tabStatus = tabStatus;
+    var page = $("page-text");
+    if (!tabStatus) {
+      page.textContent = "No content script response";
+      return;
+    }
+    var phase = tabStatus.phase || "starting";
+    page.textContent = PHASE_TEXT[phase] || phase;
+    if (tabStatus.counts && tabStatus.counts.source) {
+      page.textContent += " · " + tabStatus.counts.source + " cues" +
+        (tabStatus.counts.translated
+          ? " · " + tabStatus.counts.translated + " translated" : "");
+    }
+    if (phase === "ready" && tabStatus.cached) {
+      page.textContent += " (cached session)";
+    }
+
+    var progressWrap = $("progress-wrap");
+    var progress = tabStatus.progress;
+    if (progress && progress.total > 0) {
+      progressWrap.hidden = false;
+      $("progress-bar").style.width =
+        Math.round((progress.done / progress.total) * 100) + "%";
+      $("progress-text").textContent = progress.done + " / " + progress.total;
+    } else {
+      progressWrap.hidden = true;
+    }
+
+    var errorEl = $("error-text");
+    if (tabStatus.error) {
+      errorEl.hidden = false;
+      errorEl.textContent = tabStatus.error;
+    } else {
+      errorEl.hidden = true;
+    }
+  }
+
+  function renderSettings(settings) {
+    state.settings = settings;
+    $("enabled").checked = settings.enabled;
+    $("engine-select").value = settings.engine;
+    $("overlay-mode").value = settings.overlayMode;
+    $("font-preset").value = settings.fontPreset;
+    $("position").value = settings.position;
+    $("font-size").value = settings.fontSize;
+    $("font-size-value").textContent = settings.fontSize + " px";
+    $("offset-y").value = settings.offsetY;
+    $("offset-y-value").textContent = settings.offsetY + " px";
+    $("bg-opacity").value = Math.round(settings.bgOpacity * 100);
+    $("bg-opacity-value").textContent =
+      Math.round(settings.bgOpacity * 100) + " %";
+    $("text-color").value = settings.textColor;
+    $("bg-color").value = settings.bgColor;
+    $("retranslate").disabled = !settings.enabled;
+  }
+
+  function save(patch) {
+    var merged = Object.assign({}, state.settings, patch);
+    renderSettings(settingsMod.validateSettings(merged));
+    env.storage.set(patch).catch(function () { /* storage unavailable */ });
+  }
+
+  // ------------------------------------------------------------------ //
+  // wiring                                                              //
+  // ------------------------------------------------------------------ //
+  function wireControls() {
+    $("enabled").addEventListener("change", function (event) {
+      save({ enabled: event.target.checked });
+    });
+    $("engine-select").addEventListener("change", function (event) {
+      save({ engine: event.target.value });
+      // New engine invalidates the translation cached for this video.
+      env.sendToTab({ type: "pf-retranslate" });
+    });
+    $("overlay-mode").addEventListener("change", function (event) {
+      save({ overlayMode: event.target.value });
+    });
+    $("font-preset").addEventListener("change", function (event) {
+      save({ fontPreset: event.target.value });
+    });
+    $("position").addEventListener("change", function (event) {
+      save({ position: event.target.value });
+    });
+    $("font-size").addEventListener("input", function (event) {
+      save({ fontSize: Number(event.target.value) });
+    });
+    $("offset-y").addEventListener("input", function (event) {
+      save({ offsetY: Number(event.target.value) });
+    });
+    $("bg-opacity").addEventListener("input", function (event) {
+      save({ bgOpacity: Number(event.target.value) / 100 });
+    });
+    $("text-color").addEventListener("input", function (event) {
+      save({ textColor: event.target.value });
+    });
+    $("bg-color").addEventListener("input", function (event) {
+      save({ bgColor: event.target.value });
+    });
+    $("retranslate").addEventListener("click", function () {
+      env.sendToTab({ type: "pf-retranslate" });
+    });
+  }
+
+  function init() {
+    if (settingsMod === null) {
+      document.body.textContent = "Settings module failed to load.";
+      return;
+    }
+    var hasChrome = typeof chrome !== "undefined" && chrome.storage &&
+      chrome.storage.sync;
+    env = hasChrome ? createChromeEnvironment() : createPreviewEnvironment();
+    if (env.preview) { $("preview-banner").hidden = false; }
+
+    var store = {
+      get: function () {
+        return env.preview
+          ? env.storage.get()
+          : new Promise(function (resolve) {
+              chrome.storage.sync.get(null, function (raw) {
+                resolve(raw || {});
+              });
+            });
+      },
+      set: function (patch) {
+        return env.preview
+          ? env.storage.set(patch)
+          : new Promise(function (resolve, reject) {
+              chrome.storage.sync.set(patch, function () {
+                if (chrome.runtime.lastError) {
+                  reject(new Error(chrome.runtime.lastError.message));
+                } else { resolve(); }
+              });
+            });
+      }
+    };
+
+    wireControls();
+    renderBackend(null);
+
+    var refreshTab = function () {
+      if (env.preview) {
+        renderTabStatus(env.tabStatus);
+        return;
+      }
+      env.sendToTab({ type: "pf-get-status" }).then(renderTabStatus);
+    };
+    if (!env.preview) {
+      env.watchRuntimeMessages(renderTabStatus);
+    }
+
+    store.get().then(function (raw) {
+      renderSettings(settingsMod.validateSettings(raw));
+      refreshBackend(env);
+      refreshTab();
+      setInterval(function () {
+        refreshBackend(env);
+        refreshTab();
+      }, 1500);
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
