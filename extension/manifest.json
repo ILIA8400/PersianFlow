@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "PersianFlow — Persian Subtitles for YouTube",
+  "short_name": "PersianFlow",
+  "version": "0.4.0",
+  "description": "Shows locally machine-translated Persian subtitles over English YouTube videos. Translations never leave your computer.",
+  "minimum_chrome_version": "116",
+  "author": "PersianFlow",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "PersianFlow",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background/service-worker.js"
+  },
+  "permissions": ["storage"],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "https://www.youtube.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": [
+        "content/vtt.js",
+        "content/settings.js",
+        "content/caption-capture.js",
+        "content/video-sync.js",
+        "content/cue-store.js",
+        "content/overlay.js",
+        "content/backend-client.js",
+        "content/main.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}
