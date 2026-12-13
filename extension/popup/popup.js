@@ -60,7 +60,10 @@
         progress: null,
         error: null
       },
+      audioMode: false,
+      audioPhase: null,
       sendToTab: function () { return Promise.resolve(null); },
+      sendToWorker: function () { return Promise.resolve(null); },
       watchRuntimeMessages: function () {}
     };
   }
@@ -81,9 +84,39 @@
           });
         });
       },
+      sendToWorker: function (message) {
+        return new Promise(function (resolve) {
+          try {
+            chrome.runtime.sendMessage(message, function (response) {
+              void chrome.runtime.lastError;
+              resolve(response || null);
+            });
+          } catch (err) { resolve(null); }
+        });
+      },
+      queryActiveTab: function () {
+        return new Promise(function (resolve) {
+          chrome.tabs.query({ active: true, currentWindow: true },
+            function (tabs) {
+              void chrome.runtime.lastError;
+              resolve(tabs && tabs[0] ? tabs[0] : null);
+            });
+        });
+      },
+      audioSession: {
+        get: function (cb) {
+          chrome.storage.session.get(["pfAudioMode"], function (stored) {
+            void chrome.runtime.lastError;
+            cb((stored && stored.pfAudioMode) || {});
+          });
+        }
+      },
       watchRuntimeMessages: function (handler) {
         chrome.runtime.onMessage.addListener(function (msg) {
           if (msg && msg.type === "pf-status") { handler(msg.payload); }
+          if (msg && msg.type === "pf-audio-status" && msg.phase) {
+            handler({ phase: "audio-" + msg.phase });
+          }
         });
       }
     };
@@ -132,7 +165,13 @@
     "live-capture": "Live caption capture (enable CC)",
     ready: "Ready",
     "backend-down": "Local server unreachable",
-    error: "Error — see details below"
+    error: "Error — see details below",
+    "audio-running": "Audio mode: transcribing",
+    "audio-connecting": "Audio mode: connecting…",
+    "audio-backpressure": "Audio mode: backend busy — audio may lag",
+    "audio-starting": "Audio mode: starting…",
+    "audio-stopped": "Audio mode: stopped",
+    "audio-error": "Audio mode error — is the local server up?"
   };
 
   var state = { backend: null, tabStatus: null, settings: null };
@@ -226,6 +265,58 @@
   // ------------------------------------------------------------------ //
   // wiring                                                              //
   // ------------------------------------------------------------------ //
+  function renderAudio(active, phase) {
+    var box = $("audio-toggle");
+    var text = $("audio-text");
+    if (box) { box.checked = !!active; }
+    if (!text) { return; }
+    if (!active) {
+      text.textContent = "Off";
+      return;
+    }
+    var labels = {
+      running: "On — transcribing",
+      connecting: "On — connecting…",
+      backpressure: "On — backend busy, may lag",
+      error: "On — error, see status",
+      stopped: "Stopping…"
+    };
+    text.textContent = labels[phase] || "On";
+  }
+
+  function refreshAudioState() {
+    if (env.preview) {
+      renderAudio(env.audioMode, env.audioPhase);
+      return;
+    }
+    env.audioSession.get(function (map) {
+      env.queryActiveTab().then(function (tab) {
+        if (!tab) { renderAudio(false, null); return; }
+        var entry = map[String(tab.id)];
+        renderAudio(!!entry, (entry && entry.phase) || null);
+      });
+    });
+  }
+
+  function wireAudioToggle() {
+    var box = $("audio-toggle");
+    if (!box) { return; }
+    box.addEventListener("change", function (event) {
+      var opts = {
+        baseUrl: BASE_URL,
+        translate: true
+      };
+      if (state.settings && state.settings.engine &&
+          state.settings.engine !== "default") {
+        opts.engine = state.settings.engine;
+      }
+      env.sendToWorker({ type: "pf-audio-toggle", opts: opts })
+        .then(refreshAudioState);
+      // optimistic UI; corrected by the storage watcher within ~1s
+      renderAudio(event.target.checked, null);
+    });
+  }
+
   function wireControls() {
     $("enabled").addEventListener("change", function (event) {
       save({ enabled: event.target.checked });
@@ -315,9 +406,12 @@
       renderSettings(settingsMod.validateSettings(raw));
       refreshBackend(env);
       refreshTab();
+      wireAudioToggle();
+      refreshAudioState();
       setInterval(function () {
         refreshBackend(env);
         refreshTab();
+        refreshAudioState();
       }, 1500);
     });
   }

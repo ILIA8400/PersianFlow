@@ -31,6 +31,7 @@
   var settingsStore = null;
   var sessionCache = null;
   var resizeObserver = null;
+  var audioCueBox = null;   // Phase 5: live audio-mode cues
 
   var state = {
     settings: null,
@@ -396,6 +397,7 @@
     var wasEnabled = state.settings ? state.settings.enabled : false;
     state.settings = next;
     if (state.overlay) { state.overlay.applySettings(next); }
+    if (audioCueBox) { audioCueBox._settings = next; }
     if (wasEnabled !== next.enabled) {
       if (next.enabled) {
         state.jobSeq++;
@@ -448,8 +450,15 @@
         ? chrome.storage.sync : memoryStorage());
     wireMessaging();
 
+    if (PF.audioCues) {   // Phase 5: attach the live audio cue box
+      PF.audioCues.injectStyles(document);
+      audioCueBox = new PF.audioCues.LiveCueBox({ doc: document });
+      audioCueBox.attach(PF.settings.DEFAULTS);
+    }
+
     settingsStore.get().then(function (settings) {
       state.settings = settings;
+      if (audioCueBox) { audioCueBox._settings = settings; }
       lastHref = null;
       onNavigation();
     });
