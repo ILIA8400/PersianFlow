@@ -136,6 +136,6 @@ def _clean_output(text: str) -> str:
     cleaned = text.strip()
     if cleaned.startswith("```"):
         cleaned = cleaned.strip("`").strip()
-    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in "\"'\u00ab\u201c":
+    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in "\"'«“":
         cleaned = cleaned[1:-1].strip()
     return cleaned
