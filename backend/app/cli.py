@@ -7,6 +7,7 @@ Run from the ``backend`` directory::
     python -m app.cli --engine nllb --model ../models/nllb-200-distilled-600M-ct2-int8 "Hello world"
     python -m app.cli --engine nllb --file tests/data/benchmark_subtitles.txt --show-stats
     python -m app.cli --engine mock --subtitles input.srt --show-stats   # Phase 2 mode
+    python -m app.cli --engine mock --transcribe sample.wav        # Phase 5
     python -m app.cli --engine ollama --interactive
 
 Exit codes: 0 OK, 10 engine/backend unavailable, 11 translation failed,
@@ -53,6 +54,12 @@ def build_parser() -> argparse.ArgumentParser:
                         help="translate an SRT/VTT subtitle file (Phase 2 mode: "
                              "timestamps preserved, contextual grouping); "
                              "writes the translated subtitle file to stdout")
+    parser.add_argument("--transcribe", metavar="PATH",
+                        help="transcribe a WAV file to cues, translate them, and "
+                             "write a VTT subtitle file to stdout (Phase 5 audio mode)")
+    parser.add_argument("--asr", choices=("whisper", "mock"), default=None,
+                        help="ASR engine for --transcribe (default: the "
+                             "asr.engine config value)")
     parser.add_argument("--subtitle-format", choices=("auto", "srt", "vtt"),
                         default="auto", help="subtitle format (default: auto-detect)")
     parser.add_argument("--workers", type=int, default=1,
@@ -81,6 +88,31 @@ def _chunks(items: List, size: int):
     size = max(1, int(size))
     for start in range(0, len(items), size):
         yield items[start:start + size]
+
+
+def _transcribe_audio(asr_engine, translation_engine, path: str,
+                      source: str, target: str):
+    """Phase 5 pipeline: WAV -> ASR segments -> translations -> VTT."""
+    from .asr.audio import AudioFormatError, wav_bytes_to_16k_mono
+    from .subtitles import SubtitleCue, write
+
+    raw = Path(path).read_bytes()
+    try:
+        samples = wav_bytes_to_16k_mono(raw)
+    except AudioFormatError as exc:
+        raise ValueError(f"cannot read audio file: {exc}") from exc
+    segments = asr_engine.transcribe(samples.tolist(), 16_000, 0.0)
+    if not segments:
+        return "", {"mode": "transcribe", "segments": 0}
+    texts = [seg.text for seg in segments]
+    translated = translation_engine.translate_batch(texts, source, target)
+    cues = [SubtitleCue(index=i + 1, start_ms=int(seg.start * 1000),
+                        end_ms=int(seg.end * 1000), text=tr)
+            for i, (seg, tr) in enumerate(zip(segments, translated))]
+    stats = {"mode": "transcribe", "segments": len(segments),
+             "audio_seconds": round(len(samples) / 16_000.0, 3),
+             "asr_engine": asr_engine.name}
+    return write(cues, "vtt"), stats
 
 
 def _translate_subtitles(engine, path: str, fmt: str, source: str,
@@ -150,11 +182,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         level=logging.DEBUG if args.verbose else logging.WARNING,
         format="%(levelname)s %(name)s: %(message)s",
     )
-    if not args.text and not args.file and not args.subtitles and not args.interactive:
-        print("error: provide text, --file, --subtitles or --interactive", file=sys.stderr)
+    if not (args.text or args.file or args.subtitles or args.transcribe
+            or args.interactive):
+        print("error: provide text, --file, --subtitles, --transcribe "
+              "or --interactive", file=sys.stderr)
         return EXIT_INVALID_INPUT
-    if sum(bool(x) for x in (args.text, args.file, args.subtitles)) > 1:
-        print("error: use only one of text, --file or --subtitles", file=sys.stderr)
+    if sum(bool(x) for x in (args.text, args.file, args.subtitles,
+                            args.transcribe)) > 1:
+        print("error: use only one of text, --file, --subtitles or --transcribe",
+              file=sys.stderr)
         return EXIT_INVALID_INPUT
     if args.workers < 1:
         print("invalid input: --workers must be >= 1", file=sys.stderr)
@@ -196,10 +232,28 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return EXIT_ENGINE_UNAVAILABLE
     load_seconds = time.perf_counter() - started
 
+    asr_engine = None
+    if args.transcribe:
+        from .asr import create_asr_engine
+        from .asr.base import AsrNotAvailableError
+        try:
+            asr_engine = create_asr_engine(args.asr, config)
+            asr_engine.load()
+        except (ValueError, ConfigError) as exc:
+            print(str(exc), file=sys.stderr)
+            return EXIT_INVALID_INPUT
+        except AsrNotAvailableError as exc:
+            print(f"ASR engine unavailable: {exc}", file=sys.stderr)
+            return EXIT_ENGINE_UNAVAILABLE
+
     started = time.perf_counter()
     try:
         if args.interactive:
             stats = _run_interactive(engine, source, target, args.show_stats)
+        elif args.transcribe:
+            output, stats = _transcribe_audio(
+                asr_engine, engine, args.transcribe, source, target)
+            print(output, end="")
         elif args.subtitles:
             output, stats = _translate_subtitles(
                 engine, args.subtitles, args.subtitle_format, source,
@@ -230,7 +284,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                  f"load_seconds={load_seconds:.2f}",
                  f"translate_seconds={elapsed:.3f}"]
         for key in ("lines", "segments", "cues", "groups", "cache_hits",
-                    "workers"):
+                    "workers", "audio_seconds", "asr_engine"):
             if key in stats:
                 parts.append(f"{key}={stats[key]}")
         if stats.get("segments"):
