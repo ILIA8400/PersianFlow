@@ -289,28 +289,26 @@ node --test extension\tests\*.test.js
 PersianFlow/
 ├── backend/
 │   ├── app/
-│   │   ├── cli.py                 # CLI (text / file / subtitles / interactive)
-│   │   ├── core/                  # config, prompts, factory, errors
-│   │   ├── engines/               # base, ollama, ct2-nllb, mock
-│   │   ├── subtitles/             # models, parsers, grouping, splitter,
-│   │   │                          # cache, service (Phase 2)
-│   │   ├── server/                # FastAPI app, registry, routes, sessions
-│   │   │                          # (defaults to localhost)
-│   │   └── utils/                 # language codes
-│   ├── scripts/                   # benchmark, model download/conversion,
-│   │                              # run_server
-│   ├── tests/                     # 213 backend tests
+│   │   ├── cli.py                 # CLI (text / file / subtitles / audio)
+│   │   ├── asr/                   # faster-whisper, WAV/PCM and streaming ASR
+│   │   ├── core/                  # config, prompts, factories and errors
+│   │   ├── engines/               # Ollama, CTranslate2/NLLB and mock
+│   │   ├── subtitles/             # parsers, grouping, splitting and caches
+│   │   ├── server/                # FastAPI REST/WebSocket API and sessions
+│   │   └── utils/                 # language-code helpers
+│   ├── scripts/                   # benchmarks, model tools and server launcher
+│   ├── tests/                     # backend automated tests
 │   ├── results/                   # benchmark reports (JSON)
 │   ├── config.example.json
 │   ├── requirements.txt
 │   └── requirements-dev.txt
 ├── docs/
-├── extension/                     # Phase 4: Chrome extension (MV3)
-│   ├── content/                   # vtt, settings, caption-capture, video-sync,
-│   │                              # cue-store, overlay, backend-client, main
-│   ├── background/                # service worker (badge + status relay)
-│   ├── popup/                     # status + controls + appearance
-│   ├── tests/                     # 111 Node unit tests (no dependencies)
+├── extension/                     # Chrome Manifest V3 extension
+│   ├── content/                   # captions, sync, overlays, audio cues, client
+│   ├── background/                # service worker and audio capture/relay
+│   ├── offscreen/                 # tab-audio processing and WebSocket bridge
+│   ├── popup/                     # status, engine and appearance controls
+│   ├── tests/                     # Node unit tests (no npm dependencies)
 │   ├── tools/make_icons.py        # stdlib-only icon generator
 │   └── icons/                     # generated PNGs (git-ignored)
 ├── models/                        # downloaded models (git-ignored)
