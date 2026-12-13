@@ -100,7 +100,7 @@ def test_stack_memory_hit_skips_sqlite(tmp_path):
     assert stack.get("Hello", "en", "fa") == "سلام"
 
 
-def test_stack_without_persistent_behaves_like_memory(tmp_path):
+def test_stack_without_persistent_behaves_like_memory():
     stack = CacheStack(TranslationCache(), None)
     stack.put("Hello", "en", "fa", "سلام")
     assert stack.get("Hello", "en", "fa") == "سلام"

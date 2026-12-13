@@ -10,6 +10,7 @@ translation wiring and session handling.
 from __future__ import annotations
 
 
+
 import numpy as np
 
 from .audio import PCM_SAMPLE_RATE, rms, to_16k_mono
@@ -21,7 +22,7 @@ _VAD_FRAME_MS = 30          # analysis frame length
 _VAD_THRESHOLD = 0.02       # RMS above this counts as speech
 _VAD_HANGOVER_MS = 360      # keep a run open this long after silence starts
 _MIN_SEGMENT_MS = 120       # shorter bursts are treated as noise
-_MAX_SEGMENT_S = 30.0      # long runs are split so text stays bounded
+_MAX_SEGMENT_S = 30.0       # long runs are split so text stays bounded
 
 _WORD_BANK = [
     "this is a local speech test",
