@@ -446,7 +446,7 @@ async def ws_transcribe(websocket: WebSocket):
     if hello.get("type") != "start":
         await _ws_send(websocket, {"type": "error",
                                    "detail": "First message must be "
-                                             "\"{\"type\":\"start\"}\"."})
+                                             "{\"type\":\"start\"}."})
         await _ws_close(websocket)
         return
 
