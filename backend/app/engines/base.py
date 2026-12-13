@@ -71,6 +71,17 @@ class TranslationEngine(ABC):
         }
 
 
+def normalize_text(text: str) -> str:
+    """Collapse all whitespace runs into single spaces and strip the ends.
+
+    Subtitle lines often carry stray newlines/tabs; engines expect one clean
+    line, and timestamps are never part of the text passed here.
+    """
+    if not text:
+        return ""
+    return " ".join(text.split())
+
+
 def validate_segment(text: str, max_chars: Optional[int] = None) -> None:
     """Shared input validation for all engines."""
     if not isinstance(text, str):

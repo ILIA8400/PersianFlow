@@ -60,6 +60,23 @@ class LimitsSettings:
 
 
 @dataclass
+class ServerSettings:
+    """Local FastAPI server settings (Phase 3).
+
+    The server binds to localhost only; these knobs keep memory bounded
+    (upload cap, session cap/TTL) and optionally free engine RAM after
+    large subtitle batches.
+    """
+
+    host: str = "127.0.0.1"
+    port: int = 8000
+    max_body_bytes: int = 2 * 1024 * 1024     # subtitle upload cap (2 MB)
+    max_sessions: int = 50                    # stored translated cue sets
+    session_ttl_seconds: int = 6 * 3600       # session expiry
+    auto_unload: bool = False                  # free NLLB RAM after big batches
+
+
+@dataclass
 class AppConfig:
     default_engine: str = "ollama"
     source_language: str = "en"
@@ -69,6 +86,7 @@ class AppConfig:
     ollama: OllamaSettings = field(default_factory=OllamaSettings)
     nllb: NllbSettings = field(default_factory=NllbSettings)
     limits: LimitsSettings = field(default_factory=LimitsSettings)
+    server: ServerSettings = field(default_factory=ServerSettings)
 
 
 def load_config(path: Optional[str] = None) -> AppConfig:
@@ -90,7 +108,7 @@ def load_config(path: Optional[str] = None) -> AppConfig:
 
         config = AppConfig()
         for key, value in raw.items():
-            if key in {"ollama", "nllb", "limits"}:
+            if key in {"ollama", "nllb", "limits", "server"}:
                 _merge_section(key, getattr(config, key), value)
             elif hasattr(config, key):
                 setattr(config, key, value)

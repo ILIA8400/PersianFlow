@@ -7,3 +7,8 @@ psutil>=5.9
 ctranslate2>=4.5
 transformers>=4.40
 sentencepiece>=0.1.99
+
+# Phase 3 local API server
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9

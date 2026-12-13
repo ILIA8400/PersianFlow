@@ -24,5 +24,13 @@
   "limits": {
     "max_input_chars": 5000,
     "batch_size": 16
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8000,
+    "max_body_bytes": 2097152,
+    "max_sessions": 50,
+    "session_ttl_seconds": 21600,
+    "auto_unload": false
   }
 }
