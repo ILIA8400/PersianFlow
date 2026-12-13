@@ -66,7 +66,7 @@ Details: [docs/development-roadmap.md](docs/development-roadmap.md) · [docs/pha
 │                                                                        │
 │  Local server (app/server): FastAPI on 127.0.0.1                       │
 │    REST /api/* + WS /ws/subtitles + bounded session store              │
-└────────────────────────────────────────────────────────────────────┘
+└────────────────────────────────────────────────────────────────────────┘
 
 ┌────────────────────── Phase 4 (done) ──────────────────┐
 │ Chrome extension (extension/, MV3, no build step)                    │
