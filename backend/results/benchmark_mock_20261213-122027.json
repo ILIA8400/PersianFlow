@@ -1,0 +1,90 @@
+{
+  "timestamp_utc": "2026-12-13T12:20:27+00:00",
+  "engine": "mock",
+  "engine_info": {
+    "engine": "mock",
+    "model": "mock-1.0",
+    "loaded": true
+  },
+  "system": {
+    "machine": "x86_64",
+    "processor": "unknown",
+    "python": "3.12.16",
+    "cpu_count_logical": 2,
+    "ram_total_mb": 4041.6
+  },
+  "memory_note": "rss_before/after captures the benchmark process (in-process engines like NLLB); for out-of-process engines like Ollama compare system_available_before/after instead",
+  "corpus": {
+    "path": "/home/z/my-project/download/YoutubePersianTranslator/backend/tests/data/benchmark_subtitles.txt",
+    "segments": 35,
+    "repeats": 2
+  },
+  "model_load": {
+    "seconds": 0.0,
+    "rss_before_mb": 36.2,
+    "rss_after_mb": 36.2,
+    "rss_delta_mb": 0.0,
+    "system_available_before_mb": 3498.5,
+    "system_available_after_mb": 3498.5
+  },
+  "batches": [
+    {
+      "batch_size": 1,
+      "segments": 70,
+      "avg_latency_ms": 0.0,
+      "p50_latency_ms": 0.0,
+      "p95_latency_ms": 0.0,
+      "segments_per_second": 679486.31
+    },
+    {
+      "batch_size": 4,
+      "segments": 70,
+      "avg_latency_ms": 0.0,
+      "p50_latency_ms": 0.0,
+      "p95_latency_ms": 0.0,
+      "segments_per_second": 1170686.01
+    },
+    {
+      "batch_size": 8,
+      "segments": 70,
+      "avg_latency_ms": 0.0,
+      "p50_latency_ms": 0.0,
+      "p95_latency_ms": 0.0,
+      "segments_per_second": 1358827.51
+    }
+  ],
+  "samples": [
+    {
+      "en": "Hey everyone, welcome back to the channel.",
+      "fa": "[mock] Hey everyone, welcome back to the channel."
+    },
+    {
+      "en": "In today's video, we're going to build a small web application from scratch.",
+      "fa": "[mock] In today's video, we're going to build a small web application from scratch."
+    },
+    {
+      "en": "Before we start, make sure you have Python installed on your machine.",
+      "fa": "[mock] Before we start, make sure you have Python installed on your machine."
+    },
+    {
+      "en": "Let's open the terminal and create a new project folder.",
+      "fa": "[mock] Let's open the terminal and create a new project folder."
+    },
+    {
+      "en": "I'll name it my-app, but you can call it whatever you like.",
+      "fa": "[mock] I'll name it my-app, but you can call it whatever you like."
+    },
+    {
+      "en": "Now we need to install the dependencies.",
+      "fa": "[mock] Now we need to install the dependencies."
+    },
+    {
+      "en": "If you get an error here, don't panic.",
+      "fa": "[mock] If you get an error here, don't panic."
+    },
+    {
+      "en": "Just double-check that you're using the correct Python version.",
+      "fa": "[mock] Just double-check that you're using the correct Python version."
+    }
+  ]
+}
