@@ -6,18 +6,18 @@ PersianFlow translates English YouTube subtitles into natural Persian entirely o
 
 ## Current status
 
-**Phase 1 of 6 (local translation engine) is complete, tested, and benchmarked.**
+**Phases 1-3 of 6 are complete: local translation engine, subtitle pipeline, and FastAPI backend — 156 automated tests pass.**
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Local translation engine, CLI, benchmarks | Done |
-| 2 | SRT/VTT subtitle translation + SQLite cache | Planned |
-| 3 | FastAPI backend (REST + WebSocket) | Planned |
+| 2 | SRT/VTT subtitle translation (timestamp-preserving) + LRU cache | Done |
+| 3 | FastAPI backend (REST + WebSocket, localhost-only) | Done |
 | 4 | Chrome extension (Manifest V3) overlay | Planned |
 | 5 | Audio mode (faster-whisper transcription) | Planned |
-| 6 | Optimization | Planned |
+| 6 | Optimization (incl. SQLite cache persistence) | Planned |
 
-Details: [docs/development-roadmap.md](docs/development-roadmap.md)
+Details: [docs/development-roadmap.md](docs/development-roadmap.md) · [docs/phases-2-3.md](docs/phases-2-3.md)
 
 ## What works today
 
@@ -29,36 +29,42 @@ Details: [docs/development-roadmap.md](docs/development-roadmap.md)
   - `v1` — the official TranslateGemma prompt (per Google's prompt guide)
   - `v2` — subtitle-tuned variant with optional context support
   - custom prompt files with placeholder validation
-- CLI: translate one line, whole subtitle files (line-per-segment, blank lines preserved), or interactively; latency stats; distinct exit codes
+- CLI: translate one line, whole subtitle files (line-per-segment, blank lines preserved), **SRT/VTT subtitle files with exact timestamp preservation**, or interactively; latency stats; distinct exit codes
+- **Subtitle pipeline**: SRT/VTT parsing, context-aware cue grouping, boundary repair that splits each translated group back across its cues, and an LRU cache so duplicate lines translate once
+- **Local API server** (FastAPI, binds to 127.0.0.1 only): REST endpoints for text and subtitle translation, bounded session store for the upcoming extension, and a WebSocket that streams translation progress group by group
 - Benchmark tool measuring model load time, RAM before/after, per-segment latency (avg/p50/p95), and throughput per batch size
-- 115 unit and integration tests — all AI backends mocked, tests run without any model
+- 156 unit and integration tests — all AI backends mocked, tests run without any model
 
 ## Architecture
 
 ```
-┌─────────────────────────── Phase 1 (done) ───────────────────────────┐
-│                                                                       │
-│  CLI (app/cli.py) ──► config ──► engine factory ──► engine instance   │
-│                                                  │                    │
-│                          ┌───────────────────────┼──────────────┐     │
-│                          ▼                       ▼              ▼     │
-│                 OllamaTranslationEngine   CTranslate2NllbEngine Mock  │
-│                 (TranslateGemma 4B)      (NLLB-600M INT8)     (test) │
-│                          │                       │                    │
-│                          ▼                       ▼                    │
-│                 versioned prompts           FLORES-200 codes          │
-│                 (core/prompts.py)          (eng↔eng_Latn, fa↔pes_Arab)│
-└───────────────────────────────────────────────────────────────────────┘
+┌─────────────────────── Phases 1-3 (done) ─────────────────────────────┐
+│                                                                        │
+│  CLI (app/cli.py) ──► config ──► engine factory ──► engine instance    │
+│                                       │                                │
+│             ┌─────────────────────────┼──────────────────┐           │
+│             ▼                         ▼                  ▼           │
+│    OllamaTranslationEngine   CTranslate2NllbEngine    Mock            │
+│    (TranslateGemma 4B)      (NLLB-600M INT8)     (offline test)       │
+│             │                         │                                │
+│             ▼                         ▼                                │
+│    versioned prompts          FLORES-200 codes                         │
+│    (core/prompts.py)       (eng↔eng_Latn, fa↔pes_Arab)                │
+│                                                                        │
+│  Subtitle pipeline (app/subtitles):                                    │
+│    SRT/VTT ─► parse ─► context groups ─► engine + LRU cache            │
+│             ─► boundary repair ─► write (timestamps untouched)        │
+│                                                                        │
+│  Local server (app/server): FastAPI on 127.0.0.1                       │
+│    REST /api/* + WS /ws/subtitles + bounded session store              │
+└────────────────────────────────────────────────────────────────────────┘
 
-┌────────────────────────── Later phases ──────────────────────────────┐
-│ FastAPI backend (3) ──► subtitle service (2: SRT/VTT + SQLite cache)  │
-│        │                                                              │
+┌────────────────────────────── Later phases ───────────────────────────┐
+│ Chrome extension (4: capture captions, RTL overlay) → talks to the    │
+│        │              local server over WebSocket/REST                  │
 │        ▼                                                              │
-│ Chrome extension (4: capture captions, RTL overlay)                   │
-│        │                                                              │
-│        ▼                                                              │
-│ Audio mode (5: tabCapture ─► faster-whisper ─► translate ─► overlay)  │
-└───────────────────────────────────────────────────────────────────────┘
+│ Audio mode (5: tabCapture ─► faster-whisper ─► translate ─► overlay)   │
+└────────────────────────────────────────────────────────────────────────┘
 ```
 
 Full component description: [docs/architecture.md](docs/architecture.md)
@@ -82,7 +88,7 @@ Full component description: [docs/architecture.md](docs/architecture.md)
 ### 1. Python environment
 
 ```bat
- git clone https://github.com/ILIA8400/PersianFlow.git
+git clone https://github.com/ILIA8400/PersianFlow.git
 cd PersianFlow\backend
 python -m venv .venv
 .venv\Scripts\activate
@@ -127,6 +133,11 @@ Defaults work out of the box. To customize, copy `backend/config.example.json` t
 | `prompt_version` | `v1` | `v1` official TranslateGemma prompt, `v2` subtitle-tuned |
 | `limits.max_input_chars` | `5000` | rejects absurdly long segments |
 | `limits.batch_size` | `16` | segments per batch in file mode |
+| `server.port` | `8000` | local API server port |
+| `server.max_body_bytes` | `2097152` | subtitle upload cap (2 MB) |
+| `server.max_sessions` | `50` | stored translated cue sets |
+| `server.session_ttl_seconds` | `21600` | session expiry (6 h) |
+| `server.auto_unload` | `false` | free the NLLB model's RAM after large batches |
 
 ## Usage
 
@@ -143,6 +154,12 @@ python -m app.cli --engine nllb "Hello world"
 :: translate a subtitle file (one segment per line) with latency stats
 python -m app.cli --engine nllb --file tests\data\benchmark_subtitles.txt --show-stats
 
+:: translate an SRT subtitle file (Phase 2 mode: timestamps preserved, contextual grouping)
+python -m app.cli --engine nllb --subtitles video.srt --show-stats
+
+:: same, with 4 parallel translation workers for the cue groups
+python -m app.cli --engine ollama --subtitles video.vtt --workers 4
+
 :: interactive mode
 python -m app.cli --engine ollama --interactive
 
@@ -156,6 +173,31 @@ python -m app.cli --engine ollama --prompt-version v2 --context "Open the termin
 **Exit codes:** `0` OK · `10` engine/model unavailable · `11` translation failed · `12` invalid input or configuration.
 
 **Batching note:** measured on 2 CPU cores, NLLB translates a segment in ~811 ms when sent one-by-one but ~212 ms at batch size 8. The extension (Phase 4) will send segments in small contextual batches, never word-by-word.
+
+### Run the local API server (Phase 3)
+
+```bat
+python scripts\run_server.py
+python scripts\run_server.py --port 8000 --engine nllb
+```
+
+The server binds to `127.0.0.1` only — nothing outside the machine can reach it. Interactive docs (Swagger UI) are served at `http://127.0.0.1:8000/api/docs`.
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/health` | GET | liveness + default engine |
+| `/api/models` | GET | engines with load state |
+| `/api/translate` | POST | one text → translation (with cache + latency info) |
+| `/api/translate/subtitles` | POST | SRT/VTT (JSON or file upload) → translated file |
+| `/api/subtitles/sessions` | POST/GET | store/fetch translated cue sets by id |
+| `/ws/subtitles` | WebSocket | progressive translation + session replay |
+| `/api/transcribe` | POST | stub — returns 501 until Phase 5 |
+
+Example:
+
+```bat
+curl -X POST http://127.0.0.1:8000/api/translate -H "content-type: application/json" -d "{\"text\":\"Hello world\"}"
+```
 
 ### Benchmark a model yourself
 
@@ -175,12 +217,13 @@ pip install -r requirements-dev.txt
 python -m pytest tests -q
 ```
 
-115 tests covering: language-code normalization, prompt building and validation, config layering, all three engines (HTTP/CTranslate2 fully mocked), CLI behavior and exit codes, and a benchmark end-to-end run. No model downloads required.
+156 tests covering: language-code normalization, prompt building and validation, config layering, all three engines (HTTP/CTranslate2 fully mocked), CLI behavior and exit codes (including `--subtitles` mode), a benchmark end-to-end run, the full subtitle pipeline (parsers, grouping, boundary repair, cache, parallel workers), and the API server contract (REST error paths, WebSocket progress, session replay). No model downloads required.
 
 ## Privacy and security
 
 - Translation runs entirely on your machine; no subtitle text is ever sent anywhere except to your own localhost processes (Ollama or the in-process NLLB engine).
-- The Phase 3 backend will bind to localhost only.
+- The Phase 3 backend binds to 127.0.0.1 only, and CORS accepts just Chrome extensions and local dev pages.
+- Subtitle uploads are capped at 2 MB; sessions and the translation cache are bounded, so memory stays predictable.
 - Model weights, environment files, and `backend/config.json` are git-ignored by default.
 - The NLLB-200 weights are licensed CC-BY-NC 4.0 (non-commercial). TranslateGemma is under the Gemma Terms of Use. Review both if your use is commercial.
 
@@ -190,15 +233,21 @@ python -m pytest tests -q
 PersianFlow/
 ├── backend/
 │   ├── app/
-│   │   ├── cli.py                 # Phase 1 CLI
+│   │   ├── cli.py                 # CLI (text / file / subtitles / interactive)
 │   │   ├── core/                  # config, prompts, factory, errors
 │   │   ├── engines/               # base, ollama, ct2-nllb, mock
+│   │   ├── subtitles/             # models, parsers, grouping, splitter,
+│   │   │                          # cache, service (Phase 2)
+│   │   ├── server/                # FastAPI app, registry, routes, sessions
+│   │   │                          # (Phase 3, localhost-only)
 │   │   └── utils/                 # language codes
-│   ├── scripts/                   # benchmark, model download/conversion
-│   ├── tests/                     # 115 tests (mocked engines)
+│   ├── scripts/                   # benchmark, model download/conversion,
+│   │                              # run_server
+│   ├── tests/                     # 156 tests (mocked engines)
 │   ├── results/                   # benchmark reports (JSON)
 │   ├── config.example.json
-│   └── requirements.txt
+│   ├── requirements.txt
+│   └── requirements-dev.txt
 ├── docs/
 ├── extension/                     # Phase 4 (placeholder)
 ├── models/                        # downloaded models (git-ignored)
@@ -208,11 +257,9 @@ PersianFlow/
 
 ## Roadmap
 
-- **Phase 2** — SRT/VTT parsing, timestamp-preserving translation, SQLite translation cache
-- **Phase 3** — FastAPI backend: `/api/health`, `/api/models`, `/api/translate`, `/api/translate/subtitles`, `/api/transcribe`, `WS /ws/subtitles`
-- **Phase 4** — Chrome extension (Manifest V3): caption capture, RTL overlay, settings
+- **Phase 4** — Chrome extension (Manifest V3): caption capture, RTL overlay, settings; talks to the local server
 - **Phase 5** — Audio mode: tab capture → faster-whisper (INT8 CPU) → translate → overlay
-- **Phase 6** — Memory/latency optimization, error handling, documentation polish
+- **Phase 6** — Memory/latency optimization, SQLite cache persistence, documentation polish
 
 ## Troubleshooting
 
@@ -223,7 +270,9 @@ PersianFlow/
 | `NLLB model directory not found` | Run `python scripts\download_nllb_ct2.py`, or set `nllb.model_path` in `backend/config.json`. |
 | `ctranslate2/transformers are not installed` | `pip install -r requirements.txt` |
 | Translations feel slow | Use batch mode (`--file`, batch size from config) and the NLLB engine on low-RAM machines; see the benchmark doc. |
-| Ollama feels RAM-hungry on 12 GB | Prefer NLLB INT8 (~1.4 GB), or close Ollama when unused (`ollama stop translategemma:4b`). |
+| Ollama feels RAM-hungry on 12 GB | Prefer NLLB INT8 (~1.4 GB), or close Ollama when unused (`ollama stop translategemma:4b`), or enable `server.auto_unload` for the NLLB engine. |
+| `cannot parse subtitle file` | Check the file is SRT or VTT (`WEBVTT` header) with `-->` timing lines; or pass `--subtitle-format srt/vtt` explicitly. |
+| Server returns 413 | Subtitle upload exceeds the 2 MB cap — split the file or raise `server.max_body_bytes`. |
 | `unsupported language 'xx'` | Only `en` (English) and `fa` (Persian) are wired up in Phase 1; aliases like `fa-IR`, `fas`, `Persian` are accepted. |
 
 ## Documentation
@@ -231,3 +280,4 @@ PersianFlow/
 - [docs/architecture.md](docs/architecture.md) — components, interfaces, data flow
 - [docs/development-roadmap.md](docs/development-roadmap.md) — phase plan and acceptance criteria
 - [docs/model-benchmarks.md](docs/model-benchmarks.md) — measured model performance
+- [docs/phases-2-3.md](docs/phases-2-3.md) — subtitle pipeline + local server report
