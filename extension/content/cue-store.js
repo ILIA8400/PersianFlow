@@ -18,18 +18,27 @@
  *     not return by falling back to its source text.
  */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) {
-    module.exports = factory();
-    return;
-  }
-  root.PersianFlow = root.PersianFlow || {};
-  root.PersianFlow.store = factory();
-})(typeof self !== "undefined" ? self : this, function () {
   "use strict";
-
+  // Dependencies are resolved HERE, in the environment-aware wrapper —
+  // the only place where `root`, `module` and `require` are in scope —
+  // and are passed into the factory as parameters, so the factory body
+  // never references environment globals (canonical UMD-with-deps form).
   var captions = (typeof module === "object" && module.exports)
     ? require("./caption-capture.js")
     : (root.PersianFlow && root.PersianFlow.captions);
+  if (!captions) {
+    throw new Error(
+      "PersianFlow: content/caption-capture.js must run before " +
+      "content/cue-store.js (see manifest.json script order).");
+  }
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory(captions);
+    return;
+  }
+  root.PersianFlow = root.PersianFlow || {};
+  root.PersianFlow.store = factory(captions);
+})(typeof self !== "undefined" ? self : this, function (captions) {
+  "use strict";
 
   /** Map of normalized source text -> translated text. */
   function TranslationIndex() {

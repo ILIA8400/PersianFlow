@@ -11,18 +11,27 @@
  * and never talks to the backend.
  */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) {
-    module.exports = factory();
-    return;
-  }
-  root.PersianFlow = root.PersianFlow || {};
-  root.PersianFlow.overlay = factory();
-})(typeof self !== "undefined" ? self : this, function () {
   "use strict";
-
+  // Dependencies are resolved HERE, in the environment-aware wrapper —
+  // the only place where `root`, `module` and `require` are in scope —
+  // and are passed into the factory as parameters, so the factory body
+  // never references environment globals (canonical UMD-with-deps form).
   var settingsMod = (typeof module === "object" && module.exports)
     ? require("./settings.js")
     : (root.PersianFlow && root.PersianFlow.settings);
+  if (!settingsMod) {
+    throw new Error(
+      "PersianFlow: content/settings.js must run before " +
+      "content/overlay.js (see manifest.json script order).");
+  }
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory(settingsMod);
+    return;
+  }
+  root.PersianFlow = root.PersianFlow || {};
+  root.PersianFlow.overlay = factory(settingsMod);
+})(typeof self !== "undefined" ? self : this, function (settingsMod) {
+  "use strict";
 
   function hexToRgba(hex, opacity) {
     var r = parseInt(hex.slice(1, 3), 16);

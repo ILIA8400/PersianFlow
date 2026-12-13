@@ -13,18 +13,27 @@
  *   WS   /ws/subtitles                   progressive subtitle translation
  */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) {
-    module.exports = factory();
-    return;
-  }
-  root.PersianFlow = root.PersianFlow || {};
-  root.PersianFlow.backend = factory();
-})(typeof self !== "undefined" ? self : this, function () {
   "use strict";
-
+  // Dependencies are resolved HERE, in the environment-aware wrapper —
+  // the only place where `root`, `module` and `require` are in scope —
+  // and are passed into the factory as parameters, so the factory body
+  // never references environment globals (canonical UMD-with-deps form).
   var vtt = (typeof module === "object" && module.exports)
     ? require("./vtt.js")
     : (root.PersianFlow && root.PersianFlow.vtt);
+  if (!vtt) {
+    throw new Error(
+      "PersianFlow: content/vtt.js must run before " +
+      "content/backend-client.js (see manifest.json script order).");
+  }
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory(vtt);
+    return;
+  }
+  root.PersianFlow = root.PersianFlow || {};
+  root.PersianFlow.backend = factory(vtt);
+})(typeof self !== "undefined" ? self : this, function (vtt) {
+  "use strict";
 
   var OPEN_TIMEOUT_MS = 5000;
 
