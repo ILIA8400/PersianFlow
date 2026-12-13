@@ -8,7 +8,9 @@ Endpoints
     POST /api/subtitles/sessions         store cue set -> session id
     GET  /api/subtitles/sessions/{id}    fetch stored cues (extension)
     WS   /ws/subtitles                   progressive translation stream
-    POST /api/transcribe                 voice mode (implemented in Phase 5)
+    GET  /api/asr                        ASR engines with load state
+    POST /api/transcribe                 WAV file -> timestamped transcript
+    WS   /ws/transcribe                  live PCM stream -> transcript cues
 """
 from __future__ import annotations
 
@@ -16,9 +18,13 @@ import asyncio
 import json
 import time
 
+import numpy as np
 from fastapi import APIRouter, HTTPException, Request, WebSocket
 from starlette.websockets import WebSocketDisconnect
 
+from ..asr.audio import AudioFormatError, wav_bytes_to_16k_mono
+from ..asr.base import AsrNotAvailableError, AsrError
+from ..asr.stream import AsrStreamSession, BoundedQueue
 from ..core.config import AppConfig
 from ..subtitles import (SubtitleParseError, SubtitleTranslationService,
                          detect_format, parse, write)
@@ -27,7 +33,7 @@ from .sessions import SessionStore
 
 router = APIRouter()
 
-API_VERSION = "1.0.0"
+API_VERSION = "1.1.0"
 
 
 # --------------------------------------------------------------------------- #
@@ -295,9 +301,318 @@ async def ws_subtitles(websocket: WebSocket):
 
 
 # --------------------------------------------------------------------------- #
-# voice mode (real implementation lands in Phase 5)                             #
+# audio mode (Phase 5): ASR engines                                            #
 # --------------------------------------------------------------------------- #
+@router.get("/api/asr")
+def asr_engines(request: Request):
+    return {"default_engine": request.app.state.config.asr.engine,
+            "engines": request.app.state.asr_registry.list_info()}
+
+
+async def _read_transcribe_payload(request: Request):
+    """Accept multipart (file=WAV, asr?, translate?, engine?) or JSON
+    {wav_base64, asr?, translate?, engine?}."""
+    cfg: AppConfig = request.app.state.config
+    ctype = request.headers.get("content-type", "")
+    if ctype.startswith("multipart/form-data"):
+        form = await request.form()
+        upload = form.get("file")
+        if upload is None:
+            raise HTTPException(400, "Multipart upload needs a 'file' field.")
+        raw = await upload.read()
+        asr_name = str(form.get("asr") or "") or None
+        translate = _parse_bool(form.get("translate"))
+        engine_name = str(form.get("engine") or "") or None
+        return raw, asr_name, translate, engine_name
+    try:
+        body = await request.json()
+    except Exception as exc:
+        raise HTTPException(400, "Expected a multipart 'file' upload or JSON "
+                                "{wav_base64, asr?, translate?, engine?}."
+                                ) from exc
+    import base64
+    b64 = str(body.get("wav_base64", ""))
+    if not b64:
+        raise HTTPException(400, "'wav_base64' must not be empty.")
+    try:
+        raw = base64.b64decode(b64)
+    except Exception as exc:
+        raise HTTPException(400, "'wav_base64' is not valid base64.") from exc
+    asr_name = str(body.get("asr") or "") or None
+    translate = _parse_bool(body.get("translate"))
+    engine_name = str(body.get("engine") or "") or None
+    return raw, asr_name, translate, engine_name
+
+
+def _parse_bool(value) -> bool:
+    if value is None:
+        return False
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+async def _load_asr_or_503(request: Request, asr_name):
+    try:
+        engine = request.app.state.asr_registry.get(asr_name)
+    except ValueError as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+    try:
+        await asyncio.to_thread(engine.load)
+    except Exception as exc:  # human-readable fix hints ride on AsrError
+        raise HTTPException(503, detail=f"ASR load failed: {exc}") from exc
+    return engine
+
+
 @router.post("/api/transcribe")
 async def transcribe(request: Request):
-    raise HTTPException(501, "Voice mode is not active in this build; "
-                             "it arrives in Phase 5.")
+    """Transcribe a WAV file (any rate/channels) with correct timestamps.
+
+    With ``translate`` set, each segment also carries a Persian translation
+    produced by the selected (or default) translation engine.
+    """
+    raw, asr_name, translate, engine_name = await _read_transcribe_payload(request)
+    cfg: AppConfig = request.app.state.config
+    cap = cfg.asr.max_audio_mb * 1024 * 1024
+    if len(raw) > cap:
+        raise HTTPException(413, f"Audio upload exceeds the {cfg.asr.max_audio_mb} MB limit.")
+    try:
+        samples = wav_bytes_to_16k_mono(raw)
+    except AudioFormatError as exc:
+        raise HTTPException(422, f"Audio error: {exc}") from exc
+
+    asr_engine = await _load_asr_or_503(request, asr_name)
+    segments = await asyncio.to_thread(
+        asr_engine.transcribe, samples.tolist(), 16_000, 0.0)
+
+    translation_engine = None
+    if translate:
+        translation_engine = _get_engine_or_400(request, engine_name)
+        _load_engine_or_503(translation_engine)
+
+    out = []
+    for seg in segments:
+        item = seg.as_dict()
+        if translate and seg.text.strip():
+            cached = (request.app.state.service_cache
+                      .get(seg.text, cfg.source_language, cfg.target_language)
+                      if request.app.state.service_cache is not None else None)
+            if cached is not None:
+                item["translation"] = cached
+            else:
+                tr = await asyncio.to_thread(
+                    translation_engine.translate, seg.text,
+                    cfg.source_language, cfg.target_language)
+                if request.app.state.service_cache is not None:
+                    request.app.state.service_cache.put(
+                        seg.text, cfg.source_language, cfg.target_language, tr)
+                item["translation"] = tr
+        out.append(item)
+
+    duration = len(samples) / 16_000.0
+    return {"engine": asr_engine.name, "duration": round(duration, 3),
+            "count": len(out), "segments": out,
+            "translate": bool(translate)}
+
+
+@router.websocket("/ws/transcribe")
+async def ws_transcribe(websocket: WebSocket):
+    """Live audio streaming: PCM frames in, timestamped cues out.
+
+    Protocol
+        C->S text   {"type":"start", "asr"?, "sample_rate"?, "channels"?,
+                     "translate"?, "engine"?, "source_lang"?, "target_lang"?}
+        C->S binary int16 little-endian interleaved PCM at the declared rate
+        S->C text   {"type":"started", ...} then
+                    {"type":"segment", start, end, text[, translation]} per
+                    recognized speech run, and
+                    {"type":"backpressure", "dropped": N} whenever input
+                    frames were dropped to keep memory bounded.
+        C->S text   {"type":"stop"} (or disconnect) ->
+                    {"type":"done", segments, chunks, audio_seconds}
+    """
+    await websocket.accept()
+    app_state = websocket.app.state
+    cfg: AppConfig = app_state.config
+
+    try:
+        hello = json.loads(await websocket.receive_text())
+    except WebSocketDisconnect:
+        return
+    except Exception as exc:
+        await _ws_send(websocket, {"type": "error", "detail": str(exc)})
+        await _ws_close(websocket)
+        return
+    if hello.get("type") != "start":
+        await _ws_send(websocket, {"type": "error",
+                                   "detail": "First message must be "
+                                             "\"{\"type\":\"start\"}\"."})
+        await _ws_close(websocket)
+        return
+
+    try:
+        asr_engine = app_state.asr_registry.get(str(hello.get("asr") or ""))
+    except ValueError as exc:
+        await _ws_send(websocket, {"type": "error", "detail": str(exc)})
+        await _ws_close(websocket)
+        return
+    try:
+        await asyncio.to_thread(asr_engine.load)
+    except Exception as exc:
+        await _ws_send(websocket, {"type": "error",
+                                   "detail": f"ASR load failed: {exc}"})
+        await _ws_close(websocket)
+        return
+
+    sample_rate = int(hello.get("sample_rate") or 16_000)
+    channels = int(hello.get("channels") or 1)
+    if sample_rate < 4_000 or sample_rate > 384_000 or channels not in (1, 2):
+        await _ws_send(websocket,
+                       {"type": "error",
+                        "detail": f"unsupported sample_rate/channels "
+                                  f"({sample_rate}/{channels})."})
+        await _ws_close(websocket)
+        return
+
+    translate = bool(hello.get("translate"))
+    engine_name = hello.get("engine") or None
+    translation_engine = None
+    if translate:
+        try:
+            translation_engine = app_state.registry.get(engine_name)
+            await asyncio.to_thread(translation_engine.load)
+        except Exception as exc:
+            await _ws_send(websocket, {"type": "error",
+                                       "detail": f"Translation engine "
+                                                 f"unavailable: {exc}"})
+            await _ws_close(websocket)
+            return
+
+    session = AsrStreamSession(asr_engine,
+                               max_chunk_seconds=cfg.asr.max_chunk_seconds)
+    frames = BoundedQueue(maxsize=cfg.asr.queue_frames)
+
+    await _ws_send(websocket, {
+        "type": "started",
+        "asr": asr_engine.name,
+        "translate": translate,
+        "sample_rate": sample_rate,
+        "channels": channels,
+        "queue_frames": frames.maxsize,
+    })
+
+    src = str(hello.get("source_lang") or cfg.source_language)
+    tgt = str(hello.get("target_lang") or cfg.target_language)
+
+    async def _emit_segment(seg) -> None:
+        item = seg.as_dict()
+        if translate and seg.text.strip():
+            cache = app_state.service_cache
+            cached = (cache.get(seg.text, src, tgt)
+                     if cache is not None else None)
+            if cached is not None:
+                item["translation"] = cached
+            else:
+                tr = await asyncio.to_thread(
+                    translation_engine.translate, seg.text, src, tgt)
+                if cache is not None:
+                    cache.put(seg.text, src, tgt, tr)
+                item["translation"] = tr
+        await _ws_send(websocket, {"type": "segment", **item})
+
+    async def _process_closed_chunks(chunks) -> int:
+        emitted = 0
+        for audio, start, end in chunks:
+            segments = await session.transcribe_chunk(audio, start, end)
+            for seg in segments:
+                await _emit_segment(seg)
+                emitted += 1
+        return emitted
+
+    emitted_total = 0
+    dropped_total = 0
+
+    async def receiver() -> None:
+        """Read frames off the socket into the bounded queue; never blocks
+        on transcription, so a slow ASR backend can never stall intake."""
+        nonlocal dropped_total
+        try:
+            while True:
+                message = await websocket.receive()
+                mtype = message.get("type")
+                if mtype == "websocket.disconnect":
+                    break
+                text = message.get("text")
+                if text is not None:
+                    try:
+                        control = json.loads(text)
+                    except json.JSONDecodeError:
+                        continue  # tolerate malformed control frames
+                    if control.get("type") == "stop":
+                        break
+                    continue
+                raw = message.get("bytes")
+                if raw is None:
+                    continue
+                if len(raw) < 2 or len(raw) % 2:
+                    continue  # odd/partial PCM frames: ignored, not fatal
+                accepted = frames.put_nowait(
+                    ("pcm", np.frombuffer(raw, dtype=np.int16)))
+                if not accepted:
+                    dropped_total = frames.dropped
+                    frames.put_nowait(("bp", dropped_total))
+        except WebSocketDisconnect:
+            pass
+        finally:
+            frames.put_nowait(("stop", None))
+
+    async def processor() -> None:
+        """Drain the bounded queue: VAD-chunk, transcribe, emit. Single
+        writer to the socket keeps messages ordered."""
+        nonlocal emitted_total, dropped_total
+        while True:
+            kind, payload = await frames.get()
+            if kind == "stop":
+                break
+            if kind == "bp":
+                dropped_total = payload
+                await _ws_send(websocket, {"type": "backpressure",
+                                           "dropped": payload})
+                continue
+            chunks = session.feed_pcm(payload, sample_rate, channels)
+            emitted_total += await _process_closed_chunks(chunks)
+
+        # Final flush: close the open chunk (if any), transcribe the tail.
+        try:
+            tail_chunks = session.flush()
+            emitted_total += await _process_closed_chunks(tail_chunks)
+        except Exception as exc:
+            await _ws_send(websocket, {"type": "error", "detail": str(exc)})
+
+        await _ws_send(websocket, {
+            "type": "done",
+            "segments": emitted_total,
+            "chunks": session.transcribed_chunks,
+            "audio_seconds": round(session.total_samples / 16_000.0, 3),
+            "dropped_frames": dropped_total,
+        })
+
+    try:
+        await asyncio.gather(receiver(), processor())
+    except Exception as exc:  # never leak a raw traceback to the client
+        await _ws_send(websocket, {"type": "error", "detail": str(exc)})
+    await _ws_close(websocket)
+
+
+async def _ws_send(websocket: WebSocket, payload: dict) -> None:
+    try:
+        await websocket.send_json(payload)
+    except Exception:
+        pass
+
+
+async def _ws_close(websocket: WebSocket) -> None:
+    try:
+        await websocket.close()
+    except Exception:
+        pass
