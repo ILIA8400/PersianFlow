@@ -1,8 +1,8 @@
 # Architecture
 
-This document describes the PersianFlow architecture as implemented in Phase 1,
-plus the planned structure of later phases so the foundation can be judged
-against the whole product.
+This document describes the PersianFlow architecture as implemented in
+Phases 1-4, plus the planned structure of the later phases so the
+foundation can be judged against the whole product.
 
 ## Design principles
 
@@ -114,19 +114,48 @@ root (parent of `backend/`), so the default NLLB path works regardless of
 the working directory, and from any config file location. An explicitly
 requested config file that does not exist is an error, not a silent default.
 
-## Planned architecture (Phases 2–5)
+## Extension (Phase 4, implemented)
 
 ```
-Chrome extension (MV3)                    Python backend (FastAPI)
-┌──────────────────────┐                 ┌─────────────────────────────────┐
-│ content script        │  REST / WS     │ api/  health, models, translate,│
-│  - detect video+captions ─────────────►│       translate/subtitles,      │
-│  - sync via video.    │                │       transcribe                │
-│    currentTime        │                │ services/ subtitle (SRT/VTT),  │
-│ overlay (RTL, styles) │                │           cache (SQLite)        │
-│ popup (settings)      │                │ engines/ (as Phase 1) + asr/    │
-│ background (messaging)│                │           faster-whisper        │
-└──────────────────────┘                └─────────────────────────────────┘
+Chrome extension (MV3, no build step)                Python backend (Phase 3)
+┌────────────────────────────────┐                  ┌──────────────────────┐
+│ content/main.js (orchestration) │                  │ FastAPI on 127.0.0.1  │
+│  ├ caption-capture.js          │  REST + WS       │  /api/health,models   │
+│  │  strategy A: timedtext json3 ───────────────►  │  /api/translate       │
+│  │  strategy B: DOM observer     │  VTT doc         │  /ws/subtitles        │
+│  ├ video-sync.js (currentTime)  │◄─────────────── │  sessions (bounded)    │
+│  ├ cue-store.js (dedupe+LRU)   │  cues+progress   │                        │
+│  └ overlay.js (RTL, settings)  │                  │  subtitle pipeline +   │
+│ background: badge, status      │                  │  engines (Phase 1/2)   │
+│ popup: status, engine, looks   │                  └──────────────────────┘
+└────────────────────────────────┘
+```
+
+- **Caption acquisition** prefers the timedtext JSON API (no player DOM,
+  complete cue list, works with CC off) and falls back to a live DOM
+  caption observer with four selector candidates. All YouTube-specific
+  knowledge is confined to `caption-capture.js`.
+- **Synchronization** reads `video.currentTime` only — an rAF loop plus
+  video events select the active cue, so pause, seek, speed changes and
+  SPA navigation need no special-casing; stale async jobs are invalidated
+  by a per-navigation sequence number.
+- **Duplicate suppression** layers a per-video `TranslationIndex` and a
+  `VideoSessionCache` (videoId+engine → backend session id, LRU) on top
+  of the backend's translation cache, so nothing is translated twice.
+- **Overlay** renders inside the player container (survives fullscreen)
+  and re-fits on resize; appearance settings sync live through
+  `chrome.storage`.
+
+## Planned architecture (Phases 5–6)
+
+```
+Audio mode inside the extension (Phase 5)      Python backend
+┌────────────────────────────────────┐          ┌────────────────────┐
+│ chrome.tabCapture audio chunks     │  WS PCM  │ /api/transcribe     │
+│  → chunked delivery (bounded)    ───────►  │ asr/faster-whisper   │
+│  → VAD-gated (optional Silero)    │  text   │  (base.en INT8 CPU)  │
+│ overlay reuses Phase 4 renderer  ◄───────  │ → subtitle pipeline   │
+└────────────────────────────────────┘          └────────────────────┘
 ```
 
 - **Subtitle service (Phase 2):** parse SRT/VTT into `Segment(index, start,
@@ -134,17 +163,16 @@ Chrome extension (MV3)                    Python backend (FastAPI)
   original boundaries and timestamps exactly, emit translated SRT/VTT.
   Long segments are split on sentence boundaries for translation and
   re-timed proportionally; timestamps are never discarded.
-- **Cache service (Phase 2):** SQLite keyed by
-  `hash(source_text, source_lang, target_lang, model_id, prompt_version)`.
-  Cache hits avoid both latency and RAM churn on repeated segments.
+- **Cache service (Phase 2/6):** in-memory LRU now; SQLite keyed by
+  `hash(source_text, source_lang, target_lang, model_id, prompt_version)`
+  is the Phase 6 persistence upgrade. Cache hits avoid both latency and
+  RAM churn on repeated segments.
 - **FastAPI backend (Phase 3):** binds to `127.0.0.1` only; CORS restricted
   to the extension origin; request validation via Pydantic; size-limited
   uploads; engine lifecycle endpoints (`/api/models` with load/unload) so
   heavy models are not kept in RAM when unused.
-- **Chrome extension (Phase 4):** content script keeps YouTube-specific DOM
-  logic isolated in one module with a fallback path; synchronization uses
-  `video.currentTime` as the single source of truth; previously shown
-  segments are never re-translated; seeking/navigation invalidates state.
+- **Chrome extension (Phase 4):** implemented as described above; see
+  [docs/phase-4.md](phase-4.md) for the module map and acceptance notes.
 - **Audio mode (Phase 5):** `tabCapture` → chunked PCM over WebSocket →
   faster-whisper (`base.en`, INT8, CPU) bounded queue → translate →
   overlay. VAD (Silero) optional to skip silence. Bounded queues and
@@ -153,8 +181,9 @@ Chrome extension (MV3)                    Python backend (FastAPI)
 
 ## Security notes
 
-- The backend will bind to localhost only and never expose a public port.
+- The backend binds to localhost only and never exposes a public port.
 - No shell command execution anywhere in the translation path.
 - Model weights, `backend/config.json`, and env files are git-ignored.
-- The Phase 4 extension will request the minimum permissions required
-  (documented in the README when shipped).
+- The Phase 4 extension requests exactly two permissions (`storage`, plus
+  host permissions for youtube.com and localhost) — see the permission
+  table in [extension/README.md](../extension/README.md).
