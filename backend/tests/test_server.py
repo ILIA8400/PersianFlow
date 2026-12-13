@@ -176,8 +176,5 @@ def test_ws_subtitles_rejects_bad_content(client):
 
 
 # --------------------------------------------------------------------------- #
-# voice mode placeholder                                                       #
+# voice mode: implemented in Phase 5 — covered in tests/test_asr_server.py   #
 # --------------------------------------------------------------------------- #
-def test_transcribe_returns_501_until_phase_5(client):
-    resp = client.post("/api/transcribe")
-    assert resp.status_code == 501

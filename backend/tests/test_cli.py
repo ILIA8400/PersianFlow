@@ -183,3 +183,56 @@ def test_subtitles_mode_rejects_bad_workers(tmp_path, capsys):
     srt.write_text(SRT_FIXTURE, encoding="utf-8")
     assert main(["--engine", "mock", "--subtitles", str(srt),
                  "--workers", "0"]) == 12
+
+
+# --------------------------------------------------------------------------- #
+# Phase 5: --transcribe audio mode                                              #
+# --------------------------------------------------------------------------- #
+def _write_wav(path, pattern):
+    import io
+    import wave
+    import numpy as np
+    from app.asr.audio import float32_to_int16, make_speech_pattern
+    pcm = float32_to_int16(make_speech_pattern(pattern))
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16_000)
+        w.writeframes(pcm.tobytes())
+    path.write_bytes(buf.getvalue())
+
+
+def test_transcribe_writes_translated_vtt(tmp_path, capsys):
+    wav = tmp_path / "sample.wav"
+    _write_wav(wav, [(1.0, 0.7), (1.0, 0.7)])
+    rc = main(["--engine", "mock", "--asr", "mock",
+               "--transcribe", str(wav), "--show-stats"])
+    assert rc == 0
+    out = capsys.readouterr()
+    assert out.out.startswith("WEBVTT")
+    assert out.out.count("-->") == 2      # two cues, one per speech run
+    # first cue covers ~0-1 s, second ~1.7-2.7 s
+    assert "00:00:00.000 -->" in out.out
+    assert "STATS" in out.err
+    assert "segments=2" in out.err
+    assert "asr_engine=mock" in out.err
+    assert "audio_seconds=" in out.err
+
+
+def test_transcribe_rejects_invalid_wav(tmp_path, capsys):
+    bad = tmp_path / "bad.wav"
+    bad.write_bytes(b"not a wav")
+    assert main(["--engine", "mock", "--asr", "mock",
+                 "--transcribe", str(bad)]) == 12
+    assert "cannot read audio" in capsys.readouterr().err
+
+
+def test_transcribe_conflicts_with_subtitles(tmp_path, capsys):
+    wav = tmp_path / "a.wav"
+    _write_wav(wav, [(0.5, 0.5)])
+    srt = tmp_path / "b.srt"
+    srt.write_text(SRT_FIXTURE, encoding="utf-8")
+    assert main(["--engine", "mock", "--asr", "mock",
+                 "--transcribe", str(wav),
+                 "--subtitles", str(srt)]) == 12
