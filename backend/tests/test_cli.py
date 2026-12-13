@@ -1,4 +1,4 @@
-"""Tests for the Phase 1 command line interface (mocked engines)."""
+"""Tests for the command line interface (mocked engines)."""
 
 from unittest import mock
 
@@ -26,7 +26,7 @@ def test_unknown_engine_is_rejected_by_argparse():
 
 def test_mock_translate_single(capsys):
     assert main(["--engine", "mock", "Hello world"]) == 0
-    assert capsys.readouterr().out.strip() == "سلام دنیا"
+    assert capsys.readouterr().out.strip() == "\u0633\u0644\u0627\u0645 \u062f\u0646\u06cc\u0627"
 
 
 def test_mock_translate_unknown_text(capsys):
@@ -36,14 +36,14 @@ def test_mock_translate_unknown_text(capsys):
 
 def test_mock_context_flag(capsys):
     assert main(["--engine", "mock", "--context", "previous line", "Hello"]) == 0
-    assert capsys.readouterr().out.strip() == "سلام"
+    assert capsys.readouterr().out.strip() == "\u0633\u0644\u0627\u0645"
 
 
 def test_mock_file_mode_preserves_blank_lines_and_order(tmp_path, capsys):
     corpus = tmp_path / "subs.txt"
     corpus.write_text("Hello\n\nThank you\n", encoding="utf-8")
     assert main(["--engine", "mock", "--file", str(corpus)]) == 0
-    assert capsys.readouterr().out.splitlines() == ["سلام", "", "ممنون"]
+    assert capsys.readouterr().out.splitlines() == ["\u0633\u0644\u0627\u0645", "", "\u0645\u0645\u0646\u0648\u0646"]
 
 
 def test_mock_file_mode_stats(tmp_path, capsys):
@@ -74,8 +74,8 @@ def test_interactive_mode(monkeypatch, capsys):
     code = main(["--engine", "mock", "--interactive"])
     captured = capsys.readouterr()
     assert code == 0
-    assert "سلام" in captured.out
-    assert "ممنون" in captured.out
+    assert "\u0633\u0644\u0627\u0645" in captured.out
+    assert "\u0645\u0645\u0646\u0648\u0646" in captured.out
 
 
 def test_default_engine_unavailable_exit_code(monkeypatch, tmp_path, capsys):
@@ -113,3 +113,73 @@ def test_bad_config_file_exit_code(tmp_path, capsys):
     code = main(["--engine", "mock", "--config", str(bad), "Hello"])
     assert code == 12
     assert "configuration error" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- #
+# Phase 2: --subtitles mode                                                     #
+# --------------------------------------------------------------------------- #
+SRT_FIXTURE = (
+    "1\n"
+    "00:00:01,000 --> 00:00:03,000\n"
+    "Hello world\n"
+    "\n"
+    "2\n"
+    "00:00:04,000 --> 00:00:06,500\n"
+    "Second line here\n"
+)
+
+
+def test_subtitles_mode_preserves_timestamps(tmp_path, capsys):
+    srt = tmp_path / "input.srt"
+    srt.write_text(SRT_FIXTURE, encoding="utf-8")
+    assert main(["--engine", "mock", "--subtitles", str(srt)]) == 0
+    out = capsys.readouterr().out
+    assert "00:00:01,000 --> 00:00:03,000" in out
+    assert "00:00:04,000 --> 00:00:06,500" in out
+    # both cues carry translated text, on their original timing lines
+    assert "Hello" in out
+    assert "Second line here" in out
+
+
+def test_subtitles_mode_single_cue_uses_phrase_book(tmp_path, capsys):
+    srt = tmp_path / "input.srt"
+    srt.write_text("1\n00:00:01,000 --> 00:00:03,000\nHello world\n",
+                   encoding="utf-8")
+    assert main(["--engine", "mock", "--subtitles", str(srt)]) == 0
+    out = capsys.readouterr().out
+    assert "\u0633\u0644\u0627\u0645 \u062f\u0646\u06cc\u0627" in out          # known mock phrase, translated in place
+
+
+def test_subtitles_mode_stats(tmp_path, capsys):
+    srt = tmp_path / "input.srt"
+    srt.write_text(SRT_FIXTURE, encoding="utf-8")
+    code = main(["--engine", "mock", "--subtitles", str(srt),
+                 "--show-stats", "--workers", "2"])
+    captured = capsys.readouterr()
+    assert code == 0
+    assert "cues=2" in captured.err
+    assert "groups=1" in captured.err
+    assert "workers=2" in captured.err
+
+
+def test_subtitles_mode_rejects_unparseable_file(tmp_path, capsys):
+    bad = tmp_path / "input.srt"
+    bad.write_text("no timings at all", encoding="utf-8")
+    assert main(["--engine", "mock", "--subtitles", str(bad)]) == 12
+    assert "cannot parse" in capsys.readouterr().err
+
+
+def test_subtitles_conflicts_with_text_and_file(tmp_path, capsys):
+    corpus = tmp_path / "lines.txt"
+    corpus.write_text("Hello\n", encoding="utf-8")
+    assert main(["--engine", "mock", "--subtitles", str(corpus),
+                 "--file", str(corpus)]) == 12
+    assert main(["--engine", "mock", "--subtitles", str(corpus),
+                 "Hello"]) == 12
+
+
+def test_subtitles_mode_rejects_bad_workers(tmp_path, capsys):
+    srt = tmp_path / "input.srt"
+    srt.write_text(SRT_FIXTURE, encoding="utf-8")
+    assert main(["--engine", "mock", "--subtitles", str(srt),
+                 "--workers", "0"]) == 12
