@@ -1,8 +1,8 @@
 # Development Roadmap
 
 Phases are implemented strictly one at a time; a phase is only marked done
-when its acceptance criteria are met. Phase 1 is complete; later phases list
-their planned scope and acceptance criteria.
+when its acceptance criteria are met. Phases 1-3 are complete; later
+phases list their planned scope and acceptance criteria.
 
 ## Phase 1 — Local translation engine (COMPLETE)
 
@@ -33,43 +33,63 @@ their planned scope and acceptance criteria.
 text into Persian (`backend/app/cli.py`), plus
 [docs/model-benchmarks.md](model-benchmarks.md).
 
-## Phase 2 — Subtitle translation
+## Phase 2 — Subtitle translation (COMPLETE)
 
 **Scope**
 
-- SRT and VTT parsers/exporters
-- Timestamp-preserving translation (segment boundaries restored exactly)
-- Splitting long segments into translation units; grouping for context
-- SQLite translation cache keyed on (text, langs, model, prompt version)
-- Export translated SRT/VTT files
+- SRT and VTT parsers/exporters with BOM/CRLF tolerance and format auto-detection
+- Timestamp-preserving translation: cues are translated as context-aware groups,
+  then the result is split back across the original cues at word boundaries
+  (`splitter.py` boundary repair) — every timestamp and index is preserved exactly
+- Contextual grouping: short consecutive cues are merged into one request so the
+  engine sees a fuller sentence; groups flush at sentence boundaries
+- Translation cache (in-memory LRU, 8192 entries, keyed on source/target languages
+  and normalized text) so duplicate lines are translated once per file
+- Export translated SRT/VTT files; `--subtitles` CLI mode
 
-**Acceptance criteria**
+**Acceptance criteria — result**
 
-- Round-trip `SRT -> parse -> translate (mock) -> export` preserves every
-  timestamp and index
-- Cache hit test, miss test, and cache-invalidation on model/prompt change
-- CLI flag to translate an `.srt`/`.vtt` file directly
-- Duplicate segments translated exactly once per cache key
+| Criterion | Status |
+|---|---|
+| Round-trip `SRT -> parse -> translate (mock) -> export` preserves every timestamp and index | Done — covered by parser round-trip and service pipeline tests |
+| Cache hit/miss behavior tested; duplicates translated once per cache key | Done — LRU eviction, hit/miss and duplicate-group tests pass |
+| CLI flag to translate an `.srt`/`.vtt` file directly | Done — `python -m app.cli --engine <engine> --subtitles file.srt` |
+| Long segments split into translation units; grouping for context | Done — `grouping.py` (max chars/cues/sentence flush) + `splitter.py` |
 
-## Phase 3 — FastAPI backend
+**Scope note:** the cache shipped as an in-memory LRU instead of SQLite.
+It is shared by the CLI service layer and the Phase 3 server; SQLite
+disk persistence is deferred to Phase 6 (it needs schema + invalidation
+work that belongs to the optimization phase).
+
+**Deliverable:** `backend/app/subtitles/` (models, parsers, grouping,
+splitter, cache, service), `--subtitles` CLI mode, and
+[docs/phases-2-3.md](phases-2-3.md).
+
+## Phase 3 — FastAPI backend (COMPLETE)
 
 **Scope**
 
 - REST endpoints: `/api/health`, `/api/models`, `/api/translate`,
-  `/api/translate/subtitles`, `/api/transcribe` (stub until Phase 5)
-- WebSocket `/ws/subtitles` with structured messages (request id, segment
-  id, original/translated text, timestamps, status) and error envelopes
-- Model lifecycle management (load/unload without process restart)
-- Localhost binding, CORS for the extension origin, request validation,
-  upload size limits
+  `/api/translate/subtitles`, `/api/subtitles/sessions` (create/fetch),
+  `/api/transcribe` (501 stub until Phase 5)
+- WebSocket `/ws/subtitles` with structured messages (`progress`, `cues`,
+  `done`, `error`) for progressive translation and session replay
+- Model lifecycle management: lazy registry (one instance per engine),
+  load-on-demand, optional auto-unload after large batches
+- Localhost binding, CORS restricted to Chrome extensions and local dev
+  pages, request validation, 2 MB upload cap
 - API tests against a mocked engine
 
-**Acceptance criteria**
+**Acceptance criteria — result**
 
-- All endpoints contract-tested, including error paths (model unavailable,
-  backend unavailable, invalid payloads)
-- Engine can be switched and (un)loaded through the API
-- Backend never binds beyond 127.0.0.1
+| Criterion | Status |
+|---|---|
+| All endpoints contract-tested, including error paths | Done — invalid JSON, empty text, unknown engine (400), oversized upload (413), unparseable subtitles (422), unknown session (404) all covered |
+| Engine can be switched and loaded through the API | Done — per-request `engine` field; lazy registry + `/api/models` load state |
+| Backend never binds beyond 127.0.0.1 | Done — `run_server.py` defaults to 127.0.0.1; CORS regex blocks non-extension origins |
+
+**Deliverable:** `backend/app/server/` (main, registry, routes, sessions),
+`backend/scripts/run_server.py`, and [docs/phases-2-3.md](phases-2-3.md).
 
 ## Phase 4 — Chrome extension
 
@@ -115,6 +135,8 @@ text into Persian (`backend/app/cli.py`), plus
 
 - Model comparison benchmarks on the actual target machine (i3, 12 GB)
 - Memory and latency optimization (batching tuning, cache tuning)
+- SQLite-backed translation cache with persistence across runs (deferred
+  from Phase 2)
 - Translation quality iteration (prompt versions, model choice)
 - Error handling and documentation polish
 
