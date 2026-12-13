@@ -77,6 +77,7 @@
   }
 
   VideoSessionCache.prototype._load = function () {
+    var self = this;
     return this._storage.get(STORAGE_KEY).then(function (data) {
       var map = data && data[STORAGE_KEY];
       return (map && typeof map === "object" && !Array.isArray(map))
