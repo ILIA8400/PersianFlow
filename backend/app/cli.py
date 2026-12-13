@@ -1,4 +1,4 @@
-"""Phase 1 command line interface: local English -> Persian translation.
+"""Command line interface: local English -> Persian translation.
 
 Run from the ``backend`` directory::
 
@@ -6,6 +6,7 @@ Run from the ``backend`` directory::
     python -m app.cli --engine ollama "Hello world"                     # TranslateGemma 4B
     python -m app.cli --engine nllb --model ../models/nllb-200-distilled-600M-ct2-int8 "Hello world"
     python -m app.cli --engine nllb --file tests/data/benchmark_subtitles.txt --show-stats
+    python -m app.cli --engine mock --subtitles input.srt --show-stats   # Phase 2 mode
     python -m app.cli --engine ollama --interactive
 
 Exit codes: 0 OK, 10 engine/backend unavailable, 11 translation failed,
@@ -38,7 +39,7 @@ EXIT_INVALID_INPUT = 12
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ypt",
-        description="YoutubePersianTranslator (Phase 1): local English -> Persian translation",
+        description="PersianFlow: local English -> Persian translation",
     )
     parser.add_argument("text", nargs="*", help="text to translate (in quotes)")
     parser.add_argument("--engine", choices=SUPPORTED_ENGINES, default=None,
@@ -48,6 +49,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--source", default=None, help="source language code (default: en)")
     parser.add_argument("--target", default=None, help="target language code (default: fa)")
     parser.add_argument("--file", help="translate each non-empty line of this file (subtitle segments)")
+    parser.add_argument("--subtitles", metavar="PATH",
+                        help="translate an SRT/VTT subtitle file (Phase 2 mode: "
+                             "timestamps preserved, contextual grouping); "
+                             "writes the translated subtitle file to stdout")
+    parser.add_argument("--subtitle-format", choices=("auto", "srt", "vtt"),
+                        default="auto", help="subtitle format (default: auto-detect)")
+    parser.add_argument("--workers", type=int, default=1,
+                        help="parallel translation workers in --subtitles mode (default: 1)")
     parser.add_argument("--interactive", action="store_true",
                         help="interactive mode: type lines, get translations")
     parser.add_argument("--context", default=None,
@@ -72,6 +81,27 @@ def _chunks(items: List, size: int):
     size = max(1, int(size))
     for start in range(0, len(items), size):
         yield items[start:start + size]
+
+
+def _translate_subtitles(engine, path: str, fmt: str, source: str,
+                          target: str, workers: int):
+    """Translate an SRT/VTT file; timestamps and cue indexes are preserved."""
+    from .subtitles import SubtitleParseError, SubtitleTranslationService, parse, write
+
+    content = Path(path).read_text(encoding="utf-8")
+    started = time.perf_counter()
+    try:
+        cues = parse(content, fmt)
+    except SubtitleParseError as exc:
+        raise ValueError(f"cannot parse subtitle file: {exc}") from exc
+    service = SubtitleTranslationService(engine)
+    translated, stats = service.translate_cues(cues, source, target,
+                                               workers=max(1, workers))
+    out_fmt = fmt if fmt in ("srt", "vtt") else "srt"
+    output = write(translated, out_fmt)
+    stats.update({"mode": "subtitles", "format": out_fmt,
+                  "seconds": round(time.perf_counter() - started, 3)})
+    return output, stats
 
 
 def _translate_file(engine, path: str, source: str, target: str, batch_size: int):
@@ -120,11 +150,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         level=logging.DEBUG if args.verbose else logging.WARNING,
         format="%(levelname)s %(name)s: %(message)s",
     )
-    if not args.text and not args.file and not args.interactive:
-        print("error: provide text, --file or --interactive", file=sys.stderr)
+    if not args.text and not args.file and not args.subtitles and not args.interactive:
+        print("error: provide text, --file, --subtitles or --interactive", file=sys.stderr)
         return EXIT_INVALID_INPUT
-    if args.text and args.file:
-        print("error: use either text or --file, not both", file=sys.stderr)
+    if sum(bool(x) for x in (args.text, args.file, args.subtitles)) > 1:
+        print("error: use only one of text, --file or --subtitles", file=sys.stderr)
+        return EXIT_INVALID_INPUT
+    if args.workers < 1:
+        print("invalid input: --workers must be >= 1", file=sys.stderr)
         return EXIT_INVALID_INPUT
 
     try:
@@ -167,6 +200,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     try:
         if args.interactive:
             stats = _run_interactive(engine, source, target, args.show_stats)
+        elif args.subtitles:
+            output, stats = _translate_subtitles(
+                engine, args.subtitles, args.subtitle_format, source,
+                target, args.workers)
+            print(output, end="")
         elif args.file:
             outputs, stats = _translate_file(engine, args.file, source, target, batch_size)
             for line in outputs:
@@ -191,7 +229,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         parts = [f"engine={info.get('engine')}", f"model={info.get('model')}",
                  f"load_seconds={load_seconds:.2f}",
                  f"translate_seconds={elapsed:.3f}"]
-        for key in ("lines", "segments"):
+        for key in ("lines", "segments", "cues", "groups", "cache_hits",
+                    "workers"):
             if key in stats:
                 parts.append(f"{key}={stats[key]}")
         if stats.get("segments"):
