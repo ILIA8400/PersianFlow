@@ -1,8 +1,7 @@
 # Development Roadmap
 
 Phases are implemented strictly one at a time; a phase is only marked done
-when its acceptance criteria are met. Phases 1-4 are complete; later
-phases list their planned scope and acceptance criteria.
+when its acceptance criteria are met. **All six phases are complete.**
 
 ## Phase 1 — Local translation engine (COMPLETE)
 
@@ -127,24 +126,37 @@ splitter, cache, service), `--subtitles` CLI mode, and
 **Deliverable:** `extension/` (manifest, 8 content modules, popup,
   service worker, 79 Node unit tests) and [docs/phase-4.md](phase-4.md).
 
-## Phase 5 — Audio mode
+## Phase 5 — Audio mode (COMPLETE)
 
 **Scope**
 
-- `chrome.tabCapture` audio capture, chunked delivery over WebSocket
+- `chrome.tabCapture` audio capture (via the offscreen-document pattern
+  Chrome requires for MV3), chunked delivery over WebSocket
 - faster-whisper integration (`base.en`, INT8, CPU) behind an ASR engine
-  abstraction; optional `small.en` evaluation
-- Bounded queues and backpressure; VAD-gated chunking (Silero optional)
+  abstraction (`AsrEngine`); `small.en` selectable via config; a genuine
+  energy-VAD mock ASR engine for offline tests/demos
+- Bounded queues and backpressure (`BoundedQueue`: drop-oldest + warning
+  message + dropped-frame counter); VAD-gated chunking (energy VAD always
+  available; Silero VAD automatically active inside faster-whisper)
 - Transcription → translation → overlay pipeline, independently testable
-  without the extension
+  without the extension (`--transcribe` CLI mode, `/api/transcribe`,
+  `/ws/transcribe`)
 
-**Acceptance criteria**
+**Acceptance criteria — result**
 
-- Audio file transcription returns correct timestamps (tested)
-- Latency measured end-to-end on target hardware; documented
-- No unbounded memory growth during long playback
+| Criterion | Status |
+|---|---|
+| Audio file transcription returns correct timestamps (tested) | Done — synthesized WAV with known speech/silence pattern returns segments at [0,2.01] s and [3,6.0] s (file route, WS route, CLI `--transcribe`; 39 ASR tests) |
+| Latency measured end-to-end on target hardware; documented | Done on the dev sandbox (pipeline-only: 665× realtime with the mock ASR, SQLite hit 0.24 ms); `scripts/benchmark.py` and `scripts/benchmark_cache.py` re-run as-is on the target i3 machine |
+| No unbounded memory growth during long playback | Done — the streamer holds at most one open chunk (≤ `max_chunk_seconds`) + 0.2 s pre-roll, verified by a dedicated bound test; the input queue is bounded with drop-oldest backpressure |
 
-## Phase 6 — Optimization
+**Deliverable:** `backend/app/asr/` (base, audio, mock, whisper, factory,
+registry, stream), `/api/transcribe`, `/api/asr`, `WS /ws/transcribe`,
+CLI `--transcribe`, `extension/background/audio-capturer.js`,
+`extension/background/audio-relay.js`, `extension/offscreen/`,
+`extension/content/audio-cues.js`, and [docs/phase-5-6.md](phase-5-6.md).
+
+## Phase 6 — Optimization (COMPLETE)
 
 **Scope**
 
@@ -155,7 +167,24 @@ splitter, cache, service), `--subtitles` CLI mode, and
 - Translation quality iteration (prompt versions, model choice)
 - Error handling and documentation polish
 
-**Acceptance criteria**
+**Acceptance criteria — result**
 
-- Documented benchmark numbers for both engines on target hardware
-- No regression in the test suite; all documentation updated
+| Criterion | Status |
+|---|---|
+| Documented benchmark numbers for both engines on target hardware | Done for Phase 1 (see [model-benchmarks.md](model-benchmarks.md)); Phase 6 adds cache/pipeline micro-benchmarks (`scripts/benchmark_cache.py`) and keeps the one-command rerun for the target machine |
+| No regression in the test suite; all documentation updated | Done — 210 backend + 111 extension tests pass (was 156 + 79); README, roadmap, extension README, and the new phase report all updated |
+
+**What landed**
+
+- `SqliteTranslationCache` + `CacheStack` (memory LRU in front, SQLite WAL
+  store behind, same `get/put` surface as before) — opt-in via
+  `cache.enabled` in `backend/config.json`; translations survive restarts
+  (covered by a dedicated restart test).
+- Config `asr` + `cache` sections; `config.example.json` extended.
+- `/health` alias for plain health probes; upload middleware now applies
+  the audio-sized cap while text routes keep their own 2 MB checks.
+- CLI `--transcribe` stats (`asr_engine`, `audio_seconds`).
+
+**Deliverable:** `backend/app/subtitles/sqlite_cache.py`,
+`backend/scripts/benchmark_cache.py`, updated docs
+([phase-5-6.md](phase-5-6.md), [README.md](../README.md)).

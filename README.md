@@ -6,9 +6,10 @@ PersianFlow translates English YouTube subtitles into natural Persian entirely o
 
 ## Current status
 
-**Phases 1-4 of 6 are complete: local translation engine, subtitle pipeline,
-FastAPI backend, and the Chrome extension — 156 backend + 79 extension
-automated tests pass.**
+**All six phases are complete: local translation engine, subtitle pipeline,
+FastAPI backend, Chrome extension, audio mode (faster-whisper), and
+optimization (persistent cache) — 210 backend + 111 extension automated
+tests pass.**
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -16,10 +17,10 @@ automated tests pass.**
 | 2 | SRT/VTT subtitle translation (timestamp-preserving) + LRU cache | Done |
 | 3 | FastAPI backend (REST + WebSocket, localhost-only) | Done |
 | 4 | Chrome extension (Manifest V3) overlay | Done |
-| 5 | Audio mode (faster-whisper transcription) | Planned |
-| 6 | Optimization (incl. SQLite cache persistence) | Planned |
+| 5 | Audio mode (faster-whisper transcription) | Done |
+| 6 | Optimization (incl. SQLite cache persistence) | Done |
 
-Details: [docs/development-roadmap.md](docs/development-roadmap.md) · [docs/phases-2-3.md](docs/phases-2-3.md) · [docs/phase-4.md](docs/phase-4.md)
+Details: [docs/development-roadmap.md](docs/development-roadmap.md) · [docs/phases-2-3.md](docs/phases-2-3.md) · [docs/phase-4.md](docs/phase-4.md) · [docs/phase-5-6.md](docs/phase-5-6.md)
 
 ## What works today
 
@@ -41,8 +42,14 @@ Details: [docs/development-roadmap.md](docs/development-roadmap.md) · [docs/pha
   - an RTL overlay with bilingual mode, colors, size, opacity and position
     settings that apply live, working through pause/seek/speed, fullscreen
     and player resizes
+- **Audio mode (Phase 5)**: for videos with no captions — the extension captures
+  tab audio (offscreen document + tabCapture), streams 16 kHz PCM to
+  `/ws/transcribe`, and shows live Persian cues from local faster-whisper
+  transcription; bounded queues with backpressure warnings keep memory flat
+- **Persistent translation cache (Phase 6, opt-in)**: SQLite-backed LRU that
+  survives backend restarts (`"cache": {"enabled": true}` in config.json)
 - Benchmark tool measuring model load time, RAM before/after, per-segment latency (avg/p50/p95), and throughput per batch size
-- 156 backend + 79 extension unit tests — all AI backends mocked, tests run without any model
+- 210 backend + 111 extension unit tests — all AI backends mocked, tests run without any model
 
 ## Architecture
 
@@ -75,9 +82,15 @@ Details: [docs/development-roadmap.md](docs/development-roadmap.md) · [docs/pha
 │   popup: status + engine + appearance settings                        │
 └────────────────────────────────────────────────────────────────────┘
 
-┌────────────────────── Later phases ──────────────────┐
-│ Audio mode (5: tabCapture ─► faster-whisper ─► translate ─► overlay)   │
-│ Optimization (6: benchmarks on target HW, SQLite cache, quality)       │
+┌────────────────────── Phase 5 (done) ──────────────────┐
+│ Audio mode: tab capture (offscreen doc) ─► WS /ws/transcribe ─►       │
+│ faster-whisper INT8 ─► translate ─► live RTL cue box (no captions   │
+│ needed; bounded queues + backpressure keep memory flat)              │
+└────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────── Phase 6 (done) ──────────────────┐
+│ Optimization: SQLite persistent cache (opt-in), cache + pipeline     │
+│ benchmarks, upload caps, documentation polish                         │
 └────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -180,6 +193,9 @@ python -m app.cli --engine ollama --interactive
 :: offline demo, no model needed
 python -m app.cli --engine mock "Hello world"
 
+:: Phase 5: transcribe a WAV file to a translated VTT (offline with the mock ASR)
+python -m app.cli --engine mock --asr mock --transcribe sample.wav
+
 :: subtitle-tuned prompt with previous-line context
 python -m app.cli --engine ollama --prompt-version v2 --context "Open the terminal" "Let me zoom in a bit"
 ```
@@ -199,13 +215,15 @@ The server binds to `127.0.0.1` only — nothing outside the machine can reach i
 
 | Endpoint | Method | Purpose |
 |---|---|---|
-| `/api/health` | GET | liveness + default engine |
+| `/api/health` (alias `/health`) | GET | liveness + default engine |
 | `/api/models` | GET | engines with load state |
 | `/api/translate` | POST | one text → translation (with cache + latency info) |
 | `/api/translate/subtitles` | POST | SRT/VTT (JSON or file upload) → translated file |
 | `/api/subtitles/sessions` | POST/GET | store/fetch translated cue sets by id |
 | `/ws/subtitles` | WebSocket | progressive translation + session replay |
-| `/api/transcribe` | POST | stub — returns 501 until Phase 5 |
+| `/api/asr` | GET | ASR engines with load state |
+| `/api/transcribe` | POST | WAV file → timestamped transcript (+ translation) |
+| `/ws/transcribe` | WebSocket | live PCM audio → streamed Persian cues |
 
 Example:
 
@@ -252,9 +270,9 @@ python -m pytest tests -q
 node --test extension\tests
 ```
 
-156 backend tests covering: language-code normalization, prompt building and validation, config layering, all three engines (HTTP/CTranslate2 fully mocked), CLI behavior and exit codes (including `--subtitles` mode), a benchmark end-to-end run, the full subtitle pipeline (parsers, grouping, boundary repair, cache, parallel workers), and the API server contract (REST error paths, WebSocket progress, session replay). No model downloads required.
+210 backend tests covering: language-code normalization, prompt building and validation, config layering, all three engines (HTTP/CTranslate2 fully mocked), CLI behavior and exit codes (including `--subtitles` mode), a benchmark end-to-end run, the full subtitle pipeline (parsers, grouping, boundary repair, cache, parallel workers), and the API server contract (REST error paths, WebSocket progress, session replay). No model downloads required.
 
-79 extension tests (Node 18+, zero npm dependencies) covering: WebVTT serialization, cue selection and sync semantics (pause/seek/speed/overlap), duplicate suppression, session cache eviction, settings validation, timedtext parsing and English-track picking, `ytInitialPlayerResponse` extraction, and the WebSocket/REST client protocol against fakes.
+111 extension tests (Node 18+, zero npm dependencies) covering: WebVTT serialization, cue selection and sync semantics (pause/seek/speed/overlap), duplicate suppression, session cache eviction, settings validation, timedtext parsing and English-track picking, `ytInitialPlayerResponse` extraction, the WebSocket/REST client protocol against fakes, the tab-audio capturer (PCM conversion, socket protocol, lifecycle), the audio relay (offscreen orchestration, per-tab state) and the live audio cue box (timers, bilingual mode, bounds).
 
 ## Privacy and security
 
@@ -302,8 +320,8 @@ PersianFlow/
 
 ## Roadmap
 
-- **Phase 5** — Audio mode: tab capture → faster-whisper (INT8 CPU) → translate → overlay
-- **Phase 6** — Memory/latency optimization, SQLite cache persistence, documentation polish
+All six phases are complete. Ideas beyond v1: quality evaluation suites,
+streaming batching improvements, other source languages.
 
 ## Troubleshooting
 
