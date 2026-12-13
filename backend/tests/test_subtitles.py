@@ -133,16 +133,16 @@ def test_empty_text_cues_are_skipped_in_grouping():
 # splitter (boundary repair)                                                   #
 # --------------------------------------------------------------------------- #
 def test_split_single_cue_passthrough():
-    parts = split_translation(_cues("one two"), "\u0633\u0644\u0627\u0645 \u062f\u0646\u06cc\u0627")
-    assert parts == ["\u0633\u0644\u0627\u0645 \u062f\u0646\u06cc\u0627"]
+    parts = split_translation(_cues("one two"), "سلام دنیا")
+    assert parts == ["سلام دنیا"]
 
 
 def test_split_proportional_no_words_lost():
     cues = _cues("aa", "bbbb")     # weights 2 and 4
-    parts = split_translation(cues, "\u06cc\u06a9 \u062f\u0648 \u0633\u0647 \u0686\u0647\u0627\u0631 \u067e\u0646\u062c \u0634\u0634")
+    parts = split_translation(cues, "یک دو سه چهار پنج شش")
     assert len(parts) == 2
     assert parts[0] and parts[1]
-    assert " ".join(parts) == "\u06cc\u06a9 \u062f\u0648 \u0633\u0647 \u0686\u0647\u0627\u0631 \u067e\u0646\u062c \u0634\u0634"
+    assert " ".join(parts) == "یک دو سه چهار پنج شش"
     # weight 2/6 -> 2 of 6 words; weight 4/6 -> 4 of 6 words
     assert len(parts[0].split()) == 2
     assert len(parts[1].split()) == 4
@@ -150,8 +150,8 @@ def test_split_proportional_no_words_lost():
 
 def test_split_guarantees_one_word_per_cue():
     cues = _cues("a", "b", "c")
-    parts = split_translation(cues, "\u06cc\u06a9 \u062f\u0648 \u0633\u0647")
-    assert parts == ["\u06cc\u06a9", "\u062f\u0648", "\u0633\u0647"]
+    parts = split_translation(cues, "یک دو سه")
+    assert parts == ["یک", "دو", "سه"]
 
 
 def test_split_empty_translation():
@@ -203,13 +203,13 @@ def test_translate_one_uses_cache():
 
 def test_cache_lru_eviction():
     cache = TranslationCache(max_entries=2)
-    cache.put("a", "en", "fa", "\u06f1")
-    cache.put("b", "en", "fa", "\u06f2")
+    cache.put("a", "en", "fa", "۱")
+    cache.put("b", "en", "fa", "۲")
     cache.get("a", "en", "fa")          # refresh "a"
-    cache.put("c", "en", "fa", "\u06f3")     # evicts "b" (least recent)
-    assert cache.get("a", "en", "fa") == "\u06f1"
+    cache.put("c", "en", "fa", "۳")     # evicts "b" (least recent)
+    assert cache.get("a", "en", "fa") == "۱"
     assert cache.get("b", "en", "fa") is None
-    assert cache.get("c", "en", "fa") == "\u06f3"
+    assert cache.get("c", "en", "fa") == "۳"
 
 
 def test_service_translate_file_roundtrip():

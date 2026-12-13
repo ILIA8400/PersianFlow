@@ -54,7 +54,7 @@ def test_translate_single_text(client):
     resp = client.post("/api/translate", json={"text": "Hello world"})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["translation"] == "\u0633\u0644\u0627\u0645 \u062f\u0646\u06cc\u0627"   # mock phrase book
+    assert body["translation"] == "سلام دنیا"   # mock phrase book
     assert body["engine"] == "mock"
     assert body["cached"] is False
 

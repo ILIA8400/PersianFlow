@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from .models import SubtitleCue
 
-SENTENCE_ENDINGS = (".", "!", "?", "\u061f", "\u2026", ":")
+SENTENCE_ENDINGS = (".", "!", "?", "؟", "…", ":")
 
 
 def cue_text(cue: SubtitleCue) -> str:
