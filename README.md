@@ -1,40 +1,42 @@
-# PersianFlow | زیرنویس فارسی یوتیوب
+# PersianFlow | Persian subtitles for YouTube
 
-با پرشین‌فلو می‌توانید ویدیوهای انگلیسی یوتیوب را با زیرنویس فارسی یا دوزبانه ببینید و از فایل‌های صوتی و ویدیویی خودتان زیرنویس فارسی بسازید. نسخهٔ **۰٫۷٫۰** به‌صورت پیش‌فرض روی کامپیوتر شما ترجمه می‌کند. برای ترجمهٔ محلی به کلید API یا کارت گرافیک مجزا نیاز ندارید.
+**English** · [فارسی — راهنمای نصب و استفاده](README.fa.md)
 
-**برای یوتیوب** برنامهٔ ویندوز ترجمه را انجام می‌دهد و افزونه آن را روی ویدیو نمایش می‌دهد. هر دو را راه‌اندازی کنید. **برای ترجمهٔ فایل** فقط برنامهٔ ویندوز کافی است.
+Watch English YouTube videos with Persian or bilingual subtitles, or turn local audio and video files into Persian subtitles. PersianFlow **0.7.0** translates on your computer by default. Local translation runs on the CPU without an API key or a dedicated GPU.
 
-[نصب برنامه](#install) · [نصب افزونه](#extension) · [اولین ویدیو](#youtube) · [ترجمهٔ فایل](#files) · [ترجمهٔ ابری](#cloud) · [رفع مشکل](#help) · [راهنمای توسعه‌دهندگان](#dev)
+**For YouTube**, install the Windows app and the browser extension. The app translates and the extension displays subtitles on the video. **For local files**, you only need the Windows app.
+
+[Install](#install) · [Choose models](#models) · [Browser extension](#extension) · [First video](#youtube) · [Local files](#files) · [Cloud API](#cloud) · [Troubleshooting](#help) · [Developers](#dev)
 
 <a id="install"></a>
-## ۱. برنامه را روی ویندوز راه‌اندازی کنید
+## 1. Set up the Windows app
 
-به ویندوز ۱۰ یا ۱۱ نسخهٔ ۶۴ بیتی نیاز دارید. برای یوتیوب، Chrome نسخهٔ ۱۱۶ یا جدیدتر پیشنهاد می‌شود. ترجمهٔ محلی پس از دریافت مدل‌ها بدون اینترنت هم کار می‌کند. تماشای یوتیوب و استفاده از سرویس‌های ابری به اینترنت نیاز دارد.
+Use 64-bit Windows 10 or 11. For YouTube, Chrome 116 or later is recommended. Once you have the models, local file translation works offline. YouTube and cloud translation require internet access.
 
-فایل‌های آماده را در بخش **Assets** صفحهٔ [انتشارها](https://github.com/ILIA8400/PersianFlow/releases) بررسی کنید. اگر صفحه خالی است یا فقط فایل‌های **Source code** را می‌بینید، از [روش اجرای مستقیم از سورس](#source) استفاده کنید. گزینهٔ **Code → Download ZIP** کد پروژه را دانلود می‌کند و فایل نصب ویندوز داخل آن نیست.
+Look under **Assets** on the [Releases page](https://github.com/ILIA8400/PersianFlow/releases). If no installers are listed, [run from source](#source). GitHub’s **Code → Download ZIP** contains the source files and requires that setup step.
 
-### روش اول — نصب با فایل آماده
+### Use a packaged build
 
-برای این روش نیازی به نصب جداگانهٔ Python ندارید. یکی از سه بستهٔ برنامه را انتخاب کنید.
+Choose one package. Each includes Python and the browser extension.
 
-| فایل | حجم تقریبی | روش راه‌اندازی |
+| Package | Approx. size | How to start |
 |---|---:|---|
-| `PersianFlow-Offline.exe` | ۹۱۷ مگابایت | برای شروع با هر دو مدل، نصب‌کننده را اجرا کنید. NLLB و Whisper همراه برنامه نصب می‌شوند. |
-| `PersianFlow-Setup.exe` | ۱۲۱ مگابایت | نصب‌کننده را اجرا کنید و مدل‌های موردنیاز را بعداً از زبانهٔ «مدل‌ها» بگیرید. |
-| `PersianFlow-Portable.zip` | ۱۴۵ مگابایت | کل فایل را در پوشه‌ای قابل نوشتن استخراج کنید. `PersianFlow.exe` را اجرا کنید و مدل‌ها را از برنامه بگیرید. برای جابه‌جایی، کل پوشه را کپی کنید. |
+| `PersianFlow-Offline.exe` | 917 MB | Run the installer. It includes both NLLB and Whisper. |
+| `PersianFlow-Setup.exe` | 121 MB | Run the installer, then download the models you need under **Models**. |
+| `PersianFlow-Portable.zip` | 145 MB | Extract the entire archive to a writable folder, run `PersianFlow.exe`, then download models. Move the whole folder to keep your data. |
 
-هر سه بسته پوشهٔ افزونه را دارند. `PersianFlow-Extension.zip` فقط برای نصب جداگانهٔ افزونه است. برای ساخت نسخهٔ قابل‌حمل همراه مدل‌ها، [راهنمای نصب آفلاین قابل‌حمل](docs/windows.fa.md) را ببینید.
+`PersianFlow-Extension.zip` is available as a separate build for users who already have the app or server. To create a portable copy with both models, run the offline installer from PowerShell with `/PORTABLE=1` and choose a new writable folder.
 
-پس از اجرای برنامه به [انتخاب مدل](#models) بروید.
+The interface starts in Persian. To switch the desktop app to English, open **تنظیمات** (Settings), select **English**, and click **ذخیره و اجرا** (Apply). In the extension, click **English** at the bottom of the popup.
+
+Continue to [Choose your models](#models).
 
 <a id="source"></a>
-### روش دوم — اجرای مستقیم از سورس GitHub
+### Run from source
 
-۱. [Python برای ویندوز](https://www.python.org/downloads/windows/) را نصب کنید. اجرای دسکتاپ با Python 3.14 نسخهٔ ۶۴ بیتی و Tcl/Tk آزمایش شده است. هنگام نصب، گزینهٔ افزودن Python به `PATH` را فعال کنید.
-
-۲. [سورس شاخهٔ main](https://github.com/ILIA8400/PersianFlow/archive/refs/heads/main.zip) را دانلود و استخراج کنید. پوشه‌ای را باز کنید که `backend`، `desktop` و `extension` کنار هم قرار دارند. در نوار آدرس همان پوشه `powershell` بنویسید و Enter بزنید.
-
-۳. برای بار اول، دستورهای زیر را به‌ترتیب اجرا کنید. نصب کتابخانه‌ها به اینترنت نیاز دارد. دستور سوم آیکون‌های لازم برای بارگذاری افزونه را می‌سازد.
+1. Install [Python for Windows](https://www.python.org/downloads/windows/). The desktop app has been tested with 64-bit Python 3.14 and Tcl/Tk. Enable the installer option to add Python to `PATH`.
+2. [Download the main branch](https://github.com/ILIA8400/PersianFlow/archive/refs/heads/main.zip) and extract it. Open the folder containing `backend`, `desktop`, and `extension`. Type `powershell` in the File Explorer address bar and press Enter.
+3. Run these commands in order. Installing dependencies requires internet access. The third command generates the extension icons.
 
 ```powershell
 python -m venv .venv
@@ -43,117 +45,113 @@ python -m venv .venv
 .\.venv\Scripts\python.exe desktop\main.py
 ```
 
-برای اجراهای بعدی فقط دستور آخر را در همان پوشه اجرا کنید. تا وقتی از برنامه استفاده می‌کنید، پنجرهٔ PowerShell را باز نگه دارید. ساخت فایل‌های نصب برای این روش ضروری نیست.
+On subsequent launches, run only the last command from the same folder. Keep PowerShell open while the app is running.
 
 <a id="models"></a>
-## ۲. مدل مناسب را انتخاب کنید
+## 2. Choose your models
 
-| می‌خواهید چه کاری انجام دهید؟ | چه چیزی لازم دارید؟ |
+| Task | What you need |
 |---|---|
-| ترجمهٔ زیرنویس انگلیسی یوتیوب یا فایل SRT و VTT | مدل **NLLB** برای ترجمهٔ سریع روی پردازنده، حدود ۶۵۴ مگابایت |
-| ترجمهٔ ویدیوی بدون زیرنویس یا فایل صوتی | مدل **Whisper base.en** برای تشخیص گفتار انگلیسی، حدود ۱۴۸ مگابایت، به‌علاوهٔ یک موتور ترجمه |
-| استفاده از مدل محلی بزرگ‌تر | [Ollama برای ویندوز](https://ollama.com/download/windows) و مدل `translategemma:4b` با دانلود حدود ۳٫۳ گیگابایت |
-| ترجمهٔ زیرنویس یوتیوب با کلید شخصی | [OpenAI یا OpenRouter](#cloud) بدون نیاز به NLLB |
+| Translate English captions or SRT/VTT files | **NLLB**, a CPU-friendly translation model (about 654 MB) |
+| Translate speech in videos or audio files | **Whisper base.en** for English speech recognition (about 148 MB), plus a translation engine |
+| Use a larger local translation model | [Ollama for Windows](https://ollama.com/download/windows) and `translategemma:4b` (about 3.3 GB) |
+| Translate YouTube captions using your own API key | [OpenAI or OpenRouter](#cloud) with no local translation model required |
 
-برای شروع محلی، در **مدل‌ها** کنار «ترجمه سریع» روی **دریافت یا تعمیر** بزنید. در نسخهٔ آفلاین مستقیماً به **خانه** بروید و **تست ترجمه** را بزنید. نمایش ترجمهٔ فارسی یعنی موتور محلی آماده است. اولین درخواست ممکن است به‌خاطر بارگذاری مدل بیشتر طول بکشد.
+For local translation, open **Models** and click **Download / repair** under **Fast translation**. If you used the offline installer, go straight to **Home → Test translation**. A Persian result means the local engine is ready. The first request can take longer while the model loads.
 
-- اگر دانلود را متوقف کردید، دوباره **دریافت یا تعمیر** را بزنید. اگر فایل‌های مدل را دارید، با **از پوشه** مسیر پوشهٔ حاوی `model.bin` را انتخاب کنید. برنامه فایل‌ها را با SHA-256 بررسی و موارد ناقص یا ناسازگار را دانلود می‌کند.
-- برای Ollama، پس از نصب و اجرای آن، در **مدل‌ها** روی **دریافت مدل** بزنید. در **تنظیمات** استفاده از Ollama را فعال کنید و **ذخیره و اجرا** را بزنید. گزینهٔ «خودکار» در افزونه از موتور پیش‌فرض برنامه استفاده می‌کند.
+- To resume a paused download, click **Download / repair** again. If you already have model files, use **Import folder** and select the directory containing `model.bin`. The app verifies SHA-256 checksums and downloads missing or mismatched files.
+- To use Ollama, install and start it, then select **Models → Get model**. Enable **Use Ollama by default** in **Settings** and click **Apply**. The extension’s **Server default** option follows the app’s engine selection.
 
 <a id="extension"></a>
-## ۳. افزونه را در مرورگر نصب کنید
+## 3. Install the browser extension
 
-۱. در برنامه به **راهنما ← پوشه افزونه** بروید و مسیر پوشه را کپی کنید. اگر افزونه را جداگانه گرفته‌اید، ZIP را در یک پوشهٔ ثابت استخراج کنید. داخل پوشهٔ انتخابی باید `manifest.json` را ببینید.
+1. In the app, open **Help → Extension folder** and copy the folder path. If you downloaded the extension separately, extract it to a permanent folder. The folder you select must contain `manifest.json`.
+2. Enter the address for your browser in the address bar. You can also copy it by clicking the browser name in **Help**.
 
-۲. آدرس مربوط به مرورگر خود را در نوار آدرس وارد کنید. در زبانهٔ راهنمای برنامه هم می‌توانید با کلیک روی نام مرورگر آدرس را کپی کنید.
-
-| مرورگر | صفحهٔ مدیریت افزونه‌ها |
+| Browser | Extension manager |
 |---|---|
 | Chrome | `chrome://extensions/` |
 | Edge | `edge://extensions/` |
 | Brave | `brave://extensions/` |
 | Opera | `opera://extensions/` |
 
-۳. **Developer mode** را روشن کنید. روی **Load unpacked** بزنید و پوشهٔ حاوی `manifest.json` را انتخاب کنید. پوشه را پس از نصب جابه‌جا یا حذف نکنید.
+3. Enable **Developer mode**, click **Load unpacked**, and select the folder containing `manifest.json`. Keep that folder in place after installation.
+4. Pin PersianFlow to the browser toolbar and reload any open YouTube tabs. Open the extension and look for **Online** under **Status**.
 
-۴. از منوی افزونه‌های مرورگر، PersianFlow را به نوار ابزار سنجاق کنید. تب‌های باز یوتیوب را تازه کنید. با باز کردن افزونه باید در قسمت **وضعیت** عبارت «متصل» را ببینید.
-
-افزونه از Manifest V3 و امکانات ضبط صدای تب در Chromium استفاده می‌کند. عملکرد حالت صوتی در همهٔ مرورگرهای جدول آزمایش نشده است.
+The extension uses Manifest V3 and Chromium tab audio capture. Audio mode has not been tested in every browser listed above.
 
 <a id="youtube"></a>
-## اولین ویدیو را ترجمه کنید
+## Translate your first YouTube video
 
-۱. برنامه را باز نگه دارید. برای استفاده در پس‌زمینه می‌توانید پنجره را ببندید. آیکون برنامه کنار ساعت ویندوز می‌ماند.
+1. Leave the app running. Closing its window keeps it in the Windows system tray.
+2. Open a video with English captions on `www.youtube.com`. Toggle Persian subtitles with the **فا** player button or `Alt+Shift+P`. Open the extension to check translation progress.
+3. If prompted, turn on YouTube **CC** in English so the extension can read captions as they appear. For videos without captions, install Whisper, open the extension on the video tab, and enable **Audio mode**. Turn it off to stop capture.
 
-۲. در `www.youtube.com` ویدیویی با زیرنویس انگلیسی باز کنید. از دکمهٔ **فا** روی پخش‌کننده یا میانبر `Alt+Shift+P` برای روشن و خاموش کردن ترجمه استفاده کنید. وضعیت ترجمه را از پنجرهٔ افزونه ببینید.
-
-۳. اگر افزونه از شما خواست **CC** را روشن کنید، زیرنویس انگلیسی یوتیوب را فعال کنید تا متن روی صفحه خوانده شود. اگر ویدیو زیرنویس ندارد، پس از نصب Whisper، در همان تب پنجرهٔ افزونه را باز کنید و **ترجمه از صدا** را روشن کنید. برای پایان ضبط، همان کلید را خاموش کنید.
-
-| قابلیت | کجا پیدایش کنید؟ |
+| Task | How to do it |
 |---|---|
-| فارسی یا دوزبانه | در بخش **ترجمه**، گزینهٔ **نمایش** را تغییر دهید. |
-| قلم وزیرمتن، اندازه، رنگ، تیرگی و موقعیت | **ظاهر و زمان‌بندی** را باز کنید و نتیجه را در پیش‌نمایش ببینید. |
-| هماهنگ کردن زیرنویس زمان‌بندی‌شده | اگر متن نیم ثانیه زود می‌آید، تأخیر را `500` بگذارید. اگر نیم ثانیه دیر می‌آید، `-500` بگذارید. بازهٔ تنظیم ۱۰ ثانیه در هر جهت است. |
-| جست‌وجو و پرش به زمان جمله | در **متن، دانلود و تاریخچه** ویدیو را انتخاب کنید، عبارت را جست‌وجو کنید و روی جمله بزنید. |
-| کپی متن یا دانلود SRT | در همان بخش روی **کپی** یا **SRT** بزنید. برای ویدیوی جاری نیازی به روشن کردن تاریخچه نیست. |
-| ترجمه با موتور دیگر | موتور جدید را انتخاب کنید و **ترجمه دوباره ویدیو** را بزنید. در حالت صوتی، ضبط را خاموش و دوباره روشن کنید. |
+| Show Persian only or both languages | Change **Translation → Overlay**. |
+| Adjust the font, size, color, background opacity, or position | Open **Appearance** and check the preview. The extension includes Vazirmatn. |
+| Correct subtitle timing | If subtitles appear half a second early, set **Delay (ms)** to `500`. If late, use `-500`. The range is ±10 seconds. |
+| Jump to a sentence | Open **Transcript and history**, choose a video, search, and click a line. |
+| Copy text or export subtitles | Click **Copy** or **SRT** in the same panel. History can stay off for the current video. |
+| Switch translation engines | Choose an engine and click **Re-translate this video**. Restart Audio mode if it was active. |
 
-جست‌وجو و خروجی SRT به متن کامل زمان‌بندی‌شده نیاز دارند. در حالت خواندن زندهٔ CC یا ترجمه از صدای تب، برای تولید فایل زیرنویس از [ترجمهٔ فایل محلی](#files) استفاده کنید.
+Search and SRT export require a timed transcript. For live CC or tab audio, use the [local media workflow](#files) if you have the file and need an SRT.
 
 <a id="files"></a>
-## ترجمهٔ فایل روی کامپیوتر
+## Translate local files
 
-در زبانهٔ **فایل** روی **انتخاب فایل** بزنید یا فایل را روی پنجرهٔ برنامه بکشید. نام و مسیر خروجی را انتخاب کنید. برای حفظ نسخهٔ اصلی، فایل خروجی را با نام دیگری ذخیره کنید.
+Open **Files → Choose file** or drag a file onto the app window. Choose a new output name and location to preserve the original.
 
-| ورودی | خروجی |
+| Input | Output |
 |---|---|
-| زیرنویس `SRT` یا `VTT` با کدگذاری UTF-8 و حداکثر حجم ۲ مگابایت | زیرنویس فارسی با همان قالب و زمان‌بندی، مانند `movie.fa.srt` |
-| صدا یا ویدیوی انگلیسی مانند `MP3`، `WAV`، `MP4`، `MKV` یا `WebM` | فایل `SRT` فارسی مستقل از ویدیو، با استفاده از Whisper و موتور محلی |
+| UTF-8 `SRT` or `VTT` subtitles up to 2 MB | Persian subtitles in the same format with the original timestamps, such as `movie.fa.srt` |
+| English audio or video such as `MP3`, `WAV`, `MP4`, `MKV`, or `WebM` | A separate Persian `SRT` created with Whisper and the local translation engine |
 
-برای تماشای فیلم، فایل SRT را از منوی زیرنویس پخش‌کننده باز کنید. برنامه رسانه را در قطعه‌های ۳۰ ثانیه‌ای پردازش می‌کند. اگر جمله‌ای در مرز دو قطعه باشد ممکن است نیاز به ویرایش داشته باشد. انتخاب ترجمهٔ ابری در افزونه روی فایل‌های دسکتاپ اثری ندارد.
+Load the resulting file through your media player’s subtitle menu. Speech is processed in 30-second chunks, so sentences crossing a chunk boundary may need editing. The extension’s cloud settings do not affect desktop file translation.
 
 <a id="cloud"></a>
-## استفادهٔ اختیاری از OpenAI یا OpenRouter
+## Use OpenAI or OpenRouter
 
-برنامهٔ دسکتاپ یا [سرور سبک](#lite) باید در حال اجرا باشد. برای زیرنویس متنی به دانلود مدل محلی نیازی ندارید. برای ترجمه از صدا، تشخیص گفتار همچنان روی دستگاه با Whisper انجام می‌شود.
+Keep the desktop app or [Lite server](#lite) running. Caption translation works without downloading a local model. Audio mode still requires local Whisper transcription.
 
-1. در افزونه از منوی **موتور ترجمه**، **ترجمه ابری** را انتخاب کنید.
-2. سرویس، شناسهٔ مدل سازگار با Chat Completions و کلید API خودتان را وارد کنید. نمونهٔ شناسه برای OpenAI برابر `gpt-4o-mini` و برای OpenRouter برابر `openai/gpt-4o-mini` است.
-3. **آزمون** پیام کوتاه `Hello!` را به سرویس می‌فرستد. پس از موفقیت، **ذخیره و فعال‌سازی** را بزنید. با فعال‌سازی، متن زیرنویس یا متن پیاده‌شده از صدا در تب‌های فعال یوتیوب برای سرویس انتخابی ارسال می‌شود و ممکن است هزینه داشته باشد.
-4. برای بازگشت به ترجمهٔ محلی، NLLB یا Ollama را انتخاب کنید. برای پاک کردن کلید، سرویس مربوط را انتخاب کنید و **حذف کلید** را بزنید.
+1. In the extension, select **Engine → Cloud API**.
+2. Choose a provider, enter a Chat Completions model ID, and supply your API key. Example IDs include `gpt-4o-mini` for OpenAI and `openai/gpt-4o-mini` for OpenRouter.
+3. **Test** sends `Hello!` to the provider. Click **Save & use** to activate cloud translation across enabled YouTube tabs. The provider receives caption text or speech transcripts and may charge for requests.
+4. Select NLLB or Ollama to return to local translation. To remove a stored key, select its provider and click **Delete key**.
 
-## تنظیمات، حریم خصوصی و به‌روزرسانی
+## Settings, privacy, and updates
 
-- **منابع سیستم** — در خانه مصرف پردازنده و حافظه را ببینید. در تنظیمات می‌توانید مصرف کم پردازنده، زبان، پوستهٔ تاریک و اجرای خودکار نسخهٔ نصب‌شده را تنظیم کنید. برنامه پس از حدود پنج دقیقه بی‌کاری مدل‌های داخلی را از حافظه آزاد می‌کند.
-- **تاریخچهٔ مرورگر** — ذخیرهٔ تاریخچه به‌طور پیش‌فرض خاموش است. با فعال‌سازی، عنوان و متن زمان‌بندی‌شدهٔ حداکثر ۳۰ ویدیو تا سقف مجموع ۶ مگابایت در همان مرورگر نگهداری می‌شود. برای حذف از **پاک کردن تاریخچه** استفاده کنید.
-- **کش دسکتاپ** — ذخیرهٔ ترجمه روی دیسک به‌طور پیش‌فرض روشن است. در **تنظیمات** آن را غیرفعال کنید و **ذخیره و اجرا** را بزنید. برای حذف ترجمه‌های قبلی **پاک کردن کش** را بزنید. پاک کردن تاریخچهٔ افزونه و کش دسکتاپ دو کار جداگانه‌اند.
-- **محل داده‌ها** — مدل‌ها، تنظیمات و کش در نسخهٔ نصب‌شده در `%LOCALAPPDATA%\PersianFlow` و در نسخهٔ قابل‌حمل در پوشهٔ `data` کنار برنامه قرار دارند. گزینهٔ **پشتیبان تنظیمات** فقط تنظیمات برنامه را در فایل JSON ذخیره می‌کند.
-- **کلید API** — در ویندوز، Credential Manager کلید را جداگانه برای هر سرویس و نصب افزونه ذخیره می‌کند. انتخاب مدل ممکن است با مرورگر همگام شود. کلید را روی هر دستگاه جداگانه وارد کنید و پیش از حذف یا تغییر مسیر افزونه آن را پاک کنید.
-- **به‌روزرسانی و حذف** — از **تنظیمات ← به‌روزرسانی** نسخهٔ منتشرشده در GitHub را بررسی کنید. پیش از نصب دستی یا حذف، از منوی کنار ساعت **خروج** را بزنید. پس از به‌روزرسانی، در صفحهٔ مدیریت افزونه‌ها روی **Reload** بزنید و تب یوتیوب را تازه کنید. حذف نسخهٔ نصب‌شده پوشهٔ داده‌ها را نگه می‌دارد.
+- **System resources** — Check CPU and memory usage on **Home**. **Settings** includes low CPU usage, language, theme, and startup options for installed builds. The app unloads internal models after about five idle minutes.
+- **Browser history** — Saving history is off by default. When enabled, it stores titles and timed transcripts locally for up to 30 videos or 6 MB total. Use **Clear history** to remove them.
+- **Desktop cache** — Disk caching is on by default. Disable **Save translations on disk** and click **Apply** to stop it. **Clear cache** removes saved translations. Browser history has its own controls.
+- **Data and backups** — Installed builds store models, settings, and the cache in `%LOCALAPPDATA%\PersianFlow`. Portable builds use the adjacent `data` folder. **Back up settings** exports only preferences as JSON.
+- **API keys** — Windows Credential Manager stores keys separately for each provider and extension installation. The browser may sync model selection. Enter keys separately on each computer and delete stored keys before moving or removing the extension.
+- **Updates and removal** — Use **Settings → Updates** to check GitHub releases. Before a manual update or uninstall, choose **Exit** from the tray menu. After updating, click **Reload** in the browser’s extension manager and refresh YouTube. Uninstalling leaves the app data folder in place.
 
 <a id="help"></a>
-## رفع مشکل
+## Troubleshooting
 
-| مشکل | راه‌حل |
+| Problem | What to try |
 |---|---|
-| در ZIP فایل اجرایی پیدا نمی‌کنم | اگر پوشه‌های `backend` و `desktop` را می‌بینید، [دستورهای اجرای سورس](#source) را انجام دهید. |
-| مرورگر هنگام نصب افزونه خطای آیکون یا manifest می‌دهد | ZIP را استخراج کنید و پوشهٔ حاوی `manifest.json` را انتخاب کنید. برای سورس، دستور `make_icons.py` را از ریشهٔ پروژه اجرا کنید. |
-| افزونه می‌گوید «برنامه را اجرا کنید» | برنامه را باز کنید، چند ثانیه صبر کنید و افزونه را دوباره باز کنید. برای نسخهٔ قابل‌حمل، `PersianFlow.exe` را دستی اجرا کنید. در صورت نیاز از صفحهٔ خانه **راه‌اندازی دوباره** را بزنید. |
-| برنامه متصل است ولی ترجمه نمی‌بینم | برای موتور محلی، ابتدا **تست ترجمه** را بررسی کنید. دکمهٔ «فا» را روشن کنید، زبان CC را انگلیسی بگذارید و **ترجمه دوباره ویدیو** را بزنید. |
-| ترجمهٔ صدا کار نمی‌کند | نصب Whisper و موتور ترجمه را بررسی کنید. در تب ویدیوی در حال پخش، حالت صوتی را دوباره فعال کنید. نسخهٔ Lite فقط زیرنویس متنی را پشتیبانی می‌کند. |
-| دانلود مدل نیمه‌کاره مانده | فضای آزاد و دسترسی به Hugging Face را بررسی کنید. در زبانهٔ مدل‌ها دوباره **دریافت یا تعمیر** را بزنید. |
-| فایل VTT یا SRT پذیرفته نمی‌شود | فایل را با UTF-8 ذخیره کنید، زمان‌های دارای `-->` و سربرگ `WEBVTT` برای VTT را بررسی کنید. فایل بزرگ‌تر از ۲ مگابایت را تقسیم کنید. |
-| میانبر کار نمی‌کند | در Chrome به `chrome://extensions/shortcuts` بروید و تداخل میانبر را بررسی کنید. دکمهٔ «فا» هم همین کار را انجام می‌دهد. |
+| No executable in the ZIP | If you see `backend` and `desktop`, follow [Run from source](#source). |
+| The browser reports a missing icon or manifest | Extract the ZIP and choose the folder containing `manifest.json`. For source builds, run the icon generation command from the repository root. |
+| The extension says “Open PersianFlow” | Start the app, wait a few seconds, then reopen the extension. Launch portable builds manually with `PersianFlow.exe`. Try **Home → Restart** if needed. |
+| Connected but no Persian subtitles | For a local engine, run **Test translation**. Enable **فا**, select English CC, then click **Re-translate this video**. |
+| Audio mode fails | Check Whisper and the translation engine. Restart capture on the playing video tab. Lite supports text captions only. |
+| A model download stopped | Check free disk space and access to Hugging Face, then click **Download / repair** again. |
+| An SRT or VTT file fails to load | Save as UTF-8, check `-->` timestamps and the `WEBVTT` header for VTT, and split files over 2 MB. |
+| The shortcut does nothing | Check `chrome://extensions/shortcuts` for conflicts or use the **فا** player button. |
 
 <a id="dev"></a>
-## راهنمای توسعه‌دهندگان
+## Developer guide
 
-دستورهای PowerShell این بخش از ریشهٔ مخزن اجرا می‌شوند، مگر جایی که مسیر دیگری مشخص شده باشد. برای ساخت بسته‌های ویندوز با Inno Setup و اجرای تست نصب، [راهنمای ساخت دسکتاپ](desktop/README.md) را ببینید.
+Run the PowerShell blocks from the repository root. See the [desktop build guide](desktop/README.md) for Inno Setup packaging and installer tests.
 
 <a id="lite"></a>
-### سرور سبک برای زیرنویس ابری
+### Lite server for cloud captions
 
-این روش برای استفاده از افزونه و API ابری بدون پنل دسکتاپ است. پس از اجرای سرور، پنجرهٔ ترمینال را باز بگذارید، [افزونه را نصب](#extension) و [سرویس ابری را تنظیم](#cloud) کنید.
+This setup runs the extension with cloud translation without the desktop UI. Keep the terminal open, [install the extension](#extension), and [configure the provider](#cloud).
 
 ```powershell
 python -m venv .venv-lite
@@ -162,9 +160,9 @@ python -m venv .venv-lite
 .\.venv-lite\Scripts\python.exe backend\scripts\run_server.py
 ```
 
-### سرور محلی، CLI و API
+### Local server, CLI, and API
 
-برای اجرای مستقل بک‌اند با NLLB از دستورهای زیر استفاده کنید. سرور مستقل تنظیمات را از `backend/config.json` می‌خواند. [نمونهٔ تنظیمات](backend/config.example.json) را برای تغییر موتور، مسیر مدل، پورت، کش و محدودیت‌ها ببینید. موتور پیش‌فرض بک‌اند مستقل Ollama است. دستور زیر NLLB را انتخاب می‌کند.
+The standalone backend reads `backend/config.json` and defaults to Ollama. See the [example configuration](backend/config.example.json) for engine, model path, port, cache, and request limits. These commands select NLLB explicitly.
 
 ```powershell
 python -m venv .venv-dev
@@ -176,7 +174,7 @@ Push-Location backend
 Pop-Location
 ```
 
-سرور را با `Ctrl+C` متوقف کنید. برای ترجمهٔ فایل، اجرای تعاملی، آزمایش بدون مدل و سنجش سرعت، از ریشهٔ پروژه و با محیط توسعهٔ مرحلهٔ قبل اجرا کنید. گزینهٔ `-X utf8` از خطای `charmap` هنگام چاپ متن فارسی در ویندوز جلوگیری می‌کند.
+Stop the server with `Ctrl+C`. Run these examples individually with the development environment above. The `-X utf8` option prevents Windows encoding errors when printing Persian text.
 
 ```powershell
 Push-Location backend
@@ -187,23 +185,23 @@ Push-Location backend
 Pop-Location
 ```
 
-برای CLI ابری، متغیر `PERSIANFLOW_PROVIDER` را روی `openai` یا `openrouter` تنظیم کنید و متغیر متناظر `OPENAI_API_KEY` یا `OPENROUTER_API_KEY` را در محیط اجرا قرار دهید. در CLI از `--engine api --model` همراه شناسهٔ مدل استفاده کنید.
+For cloud CLI translation, set `PERSIANFLOW_PROVIDER` to `openai` or `openrouter` and configure `OPENAI_API_KEY` or `OPENROUTER_API_KEY` accordingly. Pass `--engine api --model` followed by the model ID.
 
-برنامهٔ دسکتاپ اولین پورت آزاد از `17870` تا `17873` روی `127.0.0.1` را انتخاب می‌کند. افزونه با `GET /desktop` برنامه را پیدا می‌کند و تا پیش از اولین اتصال در هر نشست مرورگر، سرور مستقل روی پورت `8000` را هم امتحان می‌کند. برای بازگشت از دسکتاپ به سرور مستقل، از برنامه خارج شوید و مرورگر را کاملاً ببندید و دوباره باز کنید.
+The desktop app binds to the first available port from `17870` through `17873` on `127.0.0.1`. The extension probes `GET /desktop` and falls back to port `8000` until it finds the desktop app in that browser session. To switch back to the standalone server, exit the desktop app and restart the browser completely.
 
-در زمان اجرای سرور مستقل، [مستندات تعاملی API](http://127.0.0.1:8000/api/docs) روی پورت پیش‌فرض در دسترس است.
+Open the [interactive API docs](http://127.0.0.1:8000/api/docs) while the standalone server is running on its default port.
 
-| روش | مسیر | کاربرد |
+| Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/health`، `/api/models`، `/api/asr` | وضعیت سرویس و مدل‌ها |
-| POST | `/api/translate`، `/api/translate/subtitles` | ترجمهٔ متن و زیرنویس |
-| POST / GET | `/api/subtitles/sessions` و `/api/subtitles/sessions/{session_id}` | ذخیره و بازیابی زیرنویس یک نشست |
-| POST | `/api/transcribe` | تبدیل WAV به متن زمان‌بندی‌شده با ترجمهٔ اختیاری |
-| WebSocket | `/ws/subtitles`، `/ws/transcribe` | پیشرفت ترجمه و پردازش زندهٔ صدا |
+| GET | `/api/health`, `/api/models`, `/api/asr` | Service and model status |
+| POST | `/api/translate`, `/api/translate/subtitles` | Translate text or subtitles |
+| POST / GET | `/api/subtitles/sessions`, `/api/subtitles/sessions/{session_id}` | Store and retrieve timed subtitles |
+| POST | `/api/transcribe` | Transcribe WAV audio with optional translation |
+| WebSocket | `/ws/subtitles`, `/ws/transcribe` | Stream translation progress or live audio |
 
-### اجرای تست‌ها
+### Tests
 
-با محیط `.venv-dev` ساخته‌شده در بخش قبل و Node.js نسخهٔ ۲۲ یا جدیدتر، از ریشهٔ مخزن اجرا کنید. تست‌های واحد به دانلود مدل نیاز ندارند. برای تست واقعی صدا و نصب‌کننده، [راهنمای تست دسکتاپ](desktop/README.md) را ببینید.
+Use the `.venv-dev` environment above and Node.js 22 or later. Unit tests run without downloading models. See the [desktop test instructions](desktop/README.md) for real speech and installer checks.
 
 ```powershell
 Push-Location backend
@@ -213,8 +211,8 @@ Pop-Location
 node --test extension/tests/*.test.js
 ```
 
-### مستندات و مجوزها
+### Further reading and licenses
 
-- [راهنمای ویندوز](docs/windows.fa.md) · [ساخت بسته‌های نصب](desktop/README.md) · [ساختار و مجوزهای افزونه](extension/README.md)
-- [معماری](docs/architecture.md) · [نتایج سنجش مدل‌ها](docs/model-benchmarks.md) · [پردازش زیرنویس و API](docs/phases-2-3.md) · [تشخیص گفتار و کش](docs/phase-5-6.md)
-- وزن‌های [NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-600M) مجوز **CC BY-NC 4.0** برای استفادهٔ غیرتجاری دارند. استفاده از TranslateGemma تابع [شرایط Gemma](https://ai.google.dev/gemma/terms) است. قلم وزیرمتن همراه [مجوز OFL](extension/fonts/OFL.txt) توزیع می‌شود.
+- [Windows guide in Persian](docs/windows.fa.md) · [Desktop packaging](desktop/README.md) · [Extension permissions](extension/README.md)
+- [Architecture](docs/architecture.md) · [Model benchmarks](docs/model-benchmarks.md) · [Subtitles and API](docs/phases-2-3.md) · [Speech recognition and caching](docs/phase-5-6.md)
+- [NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-600M) weights are licensed for noncommercial use under **CC BY-NC 4.0**. TranslateGemma follows the [Gemma Terms of Use](https://ai.google.dev/gemma/terms). Vazirmatn ships with its [Open Font License](extension/fonts/OFL.txt).
