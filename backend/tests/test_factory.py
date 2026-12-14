@@ -10,7 +10,7 @@ from app.engines.ollama_engine import OllamaTranslationEngine
 
 
 def test_supported_engines():
-    assert set(SUPPORTED_ENGINES) == {"ollama", "nllb", "mock"}
+    assert set(SUPPORTED_ENGINES) == {"ollama", "nllb", "mock", "api"}
 
 
 def test_default_engine_is_ollama():

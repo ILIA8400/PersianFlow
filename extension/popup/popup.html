@@ -23,7 +23,7 @@
       </svg>
       <div>
         <h1>PersianFlow</h1>
-        <p class="sub">Local Persian subtitles for YouTube</p>
+        <p class="sub">Persian subtitles for YouTube</p>
       </div>
     </div>
     <label class="switch" title="Enable or disable the overlay on YouTube">
@@ -79,10 +79,33 @@
       <label for="engine-select">Engine</label>
       <select id="engine-select">
         <option value="default">Server default</option>
+        <option value="api">Cloud API</option>
         <option value="ollama">Ollama (TranslateGemma 4B)</option>
         <option value="nllb">NLLB-600M (INT8, fast)</option>
         <option value="mock">Mock (offline demo)</option>
       </select>
+    </div>
+    <div id="cloud" hidden>
+      <div class="field">
+        <label for="provider">Provider</label>
+        <select id="provider"><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option></select>
+      </div>
+      <div class="field">
+        <label for="model-id">Chat model ID</label>
+        <input type="text" id="model-id" maxlength="160" spellcheck="false" list="model-options">
+        <datalist id="model-options"></datalist>
+      </div>
+      <div class="field">
+        <label for="api-key">API key · stored on this computer</label>
+        <input id="api-key" type="password" maxlength="1200" autocomplete="off" spellcheck="false">
+      </div>
+      <p class="mini">Test sends “Hello!”. Save &amp; use sends subtitles and transcripts to the selected provider. Charges may apply.</p>
+      <div class="cloud-actions">
+        <button class="button" id="cloud-test">Test</button>
+        <button class="button" id="cloud-save">Save &amp; use</button>
+        <button class="button" id="cloud-delete">Delete key</button>
+      </div>
+      <p role="status" id="cloud-status"></p>
     </div>
     <div class="field">
       <label for="overlay-mode">Overlay</label>
@@ -140,7 +163,7 @@
 
   <footer>
     <span>Local server: <a href="http://127.0.0.1:8000/api/docs" target="_blank">127.0.0.1:8000</a></span>
-    <span class="mini">nothing leaves your machine</span>
+    <span class="mini">Cloud API is optional</span>
   </footer>
 
   <script src="../content/settings.js"></script>

@@ -240,7 +240,11 @@
   function renderSettings(settings) {
     state.settings = settings;
     $("enabled").checked = settings.enabled;
-    $("engine-select").value = settings.engine;
+    if (!$("cloud").hidden || (typeof settings.engine === "string" && settings.engine.startsWith("api:"))) {
+      $("engine-select").value = "api";
+    } else {
+      $("engine-select").value = settings.engine;
+    }
     $("overlay-mode").value = settings.overlayMode;
     $("font-preset").value = settings.fontPreset;
     $("position").value = settings.position;
@@ -322,12 +326,77 @@
     });
   }
 
+  function selectProvider() {
+    var provider = $("provider").value;
+    var prefix = "api:v1:" + provider + ":";
+    var models = ["gpt-4o-mini", "gpt-4.1-mini"].map(function (id) {
+      return provider === "openrouter" ? "openai/" + id : id;
+    });
+    $("model-options").replaceChildren(...models.map(function (id) { return new Option(id); }));
+    $("model-id").value = (typeof state.settings.engine === "string" && state.settings.engine.startsWith(prefix))
+      ? state.settings.engine.slice(prefix.length) : models[0];
+    $("api-key").value = "";
+    $("api-key").placeholder = "Enter key";
+    cloudAction("status");
+  }
+
+  async function cloudAction(action) {
+    var status = $("cloud-status");
+    var provider = $("provider").value;
+    var model = $("model-id").value.trim();
+    var body = {provider: provider};
+    if (action === "save" || action === "test") {
+      body.model = model;
+      body.key = $("api-key").value.trim();
+    }
+    var controls = document.querySelectorAll("#engine-select, #cloud button, #cloud input, #cloud select");
+    controls.forEach(function (el) { el.disabled = true; });
+    status.textContent = action === "test" ? "Testing connection…" : "Checking…";
+    try {
+      var response = await fetch(BASE_URL + "/api/cloud/" + action, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(65000)
+      });
+      var data = await response.json();
+      if (!response.ok) {
+        status.textContent = response.status === 404 ? "Update and restart PersianFlow." : data.detail;
+        return;
+      }
+      $("api-key").placeholder = data.configured ? "Stored · enter to replace" : "Enter key";
+      if (action === "save") {
+        $("api-key").value = "";
+        var engine = "api:v1:" + provider + ":" + model;
+        await env.storage.set({engine: engine});
+        state.settings.engine = engine;
+        status.textContent = "Active · " + model;
+      } else if (action === "delete") {
+        $("api-key").value = "";
+        status.textContent = "Key deleted. Choose another engine or add a key.";
+      } else if (action === "test") {
+        status.textContent = "Connected · " + model;
+      } else {
+        status.textContent = data.configured ? "Key stored" : "No key stored for this provider";
+      }
+    } catch (err) {
+      status.textContent = "Could not complete request. Check the local server and try again.";
+    } finally {
+      controls.forEach(function (el) { el.disabled = false; });
+    }
+  }
+
   function wireControls() {
     $("enabled").addEventListener("change", function (event) {
       save({ enabled: event.target.checked });
     });
     $("engine-select").addEventListener("change", function (event) {
+      $("cloud").hidden = event.target.value !== "api";
+      $("api-key").value = "";
+      if (!$("cloud").hidden) { selectProvider(); return; }
       save({ engine: event.target.value });
+    });
+    $("provider").addEventListener("change", selectProvider);
+    ["test", "save", "delete"].forEach(function (action) {
+      $("cloud-" + action).addEventListener("click", function () { cloudAction(action); });
     });
     $("overlay-mode").addEventListener("change", function (event) {
       save({ overlayMode: event.target.value });
@@ -407,6 +476,11 @@
 
     store.get().then(function (raw) {
       renderSettings(settingsMod.validateSettings(raw));
+      if (typeof state.settings.engine === "string" && state.settings.engine.startsWith("api:")) {
+        $("cloud").hidden = false;
+        $("provider").value = state.settings.engine.split(":")[2];
+        selectProvider();
+      }
       refreshBackend(env);
       refreshTab();
       wireAudioToggle();

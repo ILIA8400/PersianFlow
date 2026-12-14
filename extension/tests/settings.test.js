@@ -4,6 +4,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const settings = require("../content/settings.js");
 
+test("cloud model and provider survive settings validation without a key", () => {
+  const engine = "api:v1:openrouter:openai/gpt-4o-mini:free";
+  const saved = settings.validateSettings({engine, key: "dummy"});
+  assert.equal(saved.engine, engine);
+  assert.equal(saved.key, undefined);
+  assert.equal(settings.validateSettings({engine: "api:v1:other:test"}).engine, "default");
+});
+
 test("validateSettings returns the defaults for empty input", () => {
   const out = settings.validateSettings(null);
   assert.deepEqual(out, settings.DEFAULTS);

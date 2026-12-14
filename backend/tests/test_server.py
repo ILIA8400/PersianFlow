@@ -40,9 +40,9 @@ def test_health(client):
 def test_models_lists_all_engines_with_load_state(client):
     body = client.get("/api/models").json()
     names = [e["name"] for e in body["engines"]]
-    assert names == ["mock", "nllb", "ollama"]
+    assert names == ["api", "mock", "nllb", "ollama"]
     assert all(e["loaded"] is False for e in body["engines"])
-    mock_entry = body["engines"][0]
+    mock_entry = body["engines"][names.index('mock')]
     assert mock_entry["active_default"] is True
     assert mock_entry["description"]  # human-readable hint present
 

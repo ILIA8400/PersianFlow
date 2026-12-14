@@ -10,6 +10,7 @@ from ..engines.ct2_nllb_engine import CTranslate2NllbEngine
 
 # Short human-readable descriptions used by GET /api/models.
 _ENGINE_DESCRIPTIONS = {
+    "api": "Cloud translation with OpenAI or OpenRouter (opt-in)",
     "ollama": "TranslateGemma 4B served by the local Ollama service "
               "(higher quality, ~8 GB RAM class)",
     "nllb": "NLLB-200-distilled-600M via CTranslate2 INT8 in-process "

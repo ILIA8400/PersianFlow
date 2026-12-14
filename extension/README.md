@@ -1,12 +1,13 @@
 # PersianFlow extension (Phases 4 + 5)
 
-Manifest V3 Chrome extension that overlays locally machine-translated
+Manifest V3 Chrome extension that overlays machine-translated
 Persian subtitles on English YouTube videos — from the video's captions
 (Phase 4) or directly from its audio when captions are missing (Phase 5
 audio mode). The extension reads the YouTube page/caption track and sends
 captured caption or audio content to the local FastAPI backend at
-`http://127.0.0.1:8000`; it does not use a cloud translation or
-transcription service.
+`http://127.0.0.1:8000`. Transcription stays local. If you select **Cloud API**
+and click **Save & use**, the backend sends text to OpenAI or OpenRouter.
+See the [Lite setup guide](../README.md#lite-setup-for-cloud-api).
 
 ## Install (developer mode)
 

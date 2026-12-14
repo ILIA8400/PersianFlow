@@ -63,7 +63,8 @@
     if (!raw || typeof raw !== "object") { return out; }
 
     out.enabled = raw.enabled !== false;            // only `false` disables
-    if (ENGINE_CHOICES.indexOf(raw.engine) !== -1) {
+    if (ENGINE_CHOICES.indexOf(raw.engine) !== -1 ||
+        (typeof raw.engine === 'string' && /^api:v1:(openai|openrouter):[A-Za-z0-9][A-Za-z0-9._:/+-]{0,159}$/.test(raw.engine))) {
       out.engine = raw.engine;
     }
     if (OVERLAY_MODES.indexOf(raw.overlayMode) !== -1) {

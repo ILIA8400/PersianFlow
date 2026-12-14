@@ -107,7 +107,11 @@ h1 { font-size: 16px; margin: 0; font-weight: 600; }
 .field { margin: 8px 0; }
 .field label { display: block; margin-bottom: 4px; color: var(--muted); }
 .field .mini { float: right; color: var(--text); }
-.field select {
+.cloud-actions { display: flex; gap: 6px; }
+.cloud-actions .button { padding: 7px 3px; flex: 1; }
+#cloud-delete { background: transparent; color: #fca5a5; }
+#cloud-status { color: var(--muted); overflow-wrap: anywhere; }
+.field input[type="text"], .field input[type="password"], .field select {
   width: 100%; padding: 6px 8px; border-radius: 7px;
   background: #0b1222; color: var(--text);
   border: 1px solid var(--border);

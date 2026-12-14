@@ -7,6 +7,7 @@ business logic.
 
 from __future__ import annotations
 
+import os
 from typing import Optional
 
 from .config import AppConfig
@@ -15,7 +16,7 @@ from ..engines.ct2_nllb_engine import CTranslate2NllbEngine
 from ..engines.mock_engine import MockTranslationEngine
 from ..engines.ollama_engine import OllamaTranslationEngine
 
-SUPPORTED_ENGINES = ("ollama", "nllb", "mock")
+SUPPORTED_ENGINES = ("ollama", "nllb", "mock", "api")
 
 
 def create_engine(engine_name: Optional[str], config: AppConfig, *,
@@ -36,6 +37,13 @@ def create_engine(engine_name: Optional[str], config: AppConfig, *,
     prompt_version = prompt_version or config.prompt_version
     custom_prompt_file = custom_prompt_file or config.custom_prompt_file
 
+    if name == "api":
+        from ..engines.api_engine import ApiEngine
+        provider = os.getenv('PERSIANFLOW_PROVIDER', 'openai').lower()
+        default = 'gpt-4o-mini' if provider == 'openai' else 'openai/gpt-4o-mini'
+        return ApiEngine(provider, model or default,
+                         lambda: os.getenv(provider.upper() + '_API_KEY'),
+                         config.limits.max_input_chars)
     if name == "ollama":
         return OllamaTranslationEngine(
             model=model or config.ollama.model,

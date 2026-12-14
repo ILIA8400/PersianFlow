@@ -1,8 +1,27 @@
 # PersianFlow
 
-**Local, privacy-first English → Persian translation for YouTube subtitles.**
+**English → Persian YouTube subtitles with local models or your own API key.**
 
-PersianFlow translates English YouTube subtitles into natural Persian entirely on your own machine. Subtitles and audio never leave your computer — no cloud translation APIs, no telemetry. It is built for CPU-only, modest hardware: Windows 11, ~12 GB RAM, Intel Core i3 12th/13th generation, no dedicated GPU.
+Local translation is the default. Cloud API mode works without local model weights and sends subtitle text to OpenAI or OpenRouter. Provider charges may apply.
+
+## Lite setup for Cloud API
+
+From the repository root on Windows, run these commands in PowerShell.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements-lite.txt
+.\.venv\Scripts\python.exe backend/scripts/run_server.py
+```
+
+1. Load `extension/` unpacked in `chrome://extensions`. Reload any open YouTube tabs.
+2. In the popup choose **Engine → Cloud API**, select OpenAI or OpenRouter, and enter a Chat Completions model ID and provider key. For OpenRouter use a model ID with its publisher prefix, such as `openai/gpt-4o-mini`.
+3. **Test** sends a short sample. **Save & use** activates translation across enabled YouTube tabs. Switch back to a local engine at any time. Stop and restart Audio mode after switching engines.
+4. The OS keyring (Windows Credential Manager on Windows) stores keys separately for each extension installation and provider. Use **Delete key** before uninstalling. The browser syncs the model selection. Set up the key separately on each computer.
+
+For local NLLB or Whisper support install `backend/requirements.txt` and follow the model instructions below. Lite supports captioned videos. Audio mode requires local Whisper and only sends transcripts for cloud translation.
+
+For CLI translation set `PERSIANFLOW_PROVIDER` to `openai` or `openrouter` and set the corresponding `OPENAI_API_KEY` or `OPENROUTER_API_KEY` environment variable. From `backend/` run `python -m app.cli --engine api --model gpt-4o-mini "Hello"` for OpenAI.
 
 ## Current status
 
@@ -276,9 +295,9 @@ node --test extension\tests\*.test.js
 
 ## Privacy and security
 
-- Translation runs entirely on your machine; no subtitle text is ever sent anywhere except to your own localhost processes (Ollama or the in-process NLLB engine).
+- NLLB and local Ollama process text on your machine. Cloud API sends text to the selected provider, which may route it to third-party model hosts.
 - The backend binds to `127.0.0.1` by default; CORS allows Chrome-extension origins and local development origins. Do not expose the server on a public interface.
-- The extension declares `storage`, `tabCapture`, and `offscreen` permissions, plus YouTube and localhost host permissions. It contacts YouTube to load the watch page/caption track, and sends captured subtitle/audio content only to the local backend for processing; it does not send that content to a cloud translation or transcription provider.
+- The extension sends captions and captured audio to the local backend. Audio transcription stays local. The backend handles provider requests and keeps keys out of browser storage.
 - Subtitle uploads are capped at 2 MB; sessions and the translation cache are bounded, so memory stays predictable.
 - Model weights, generated model artifacts, environment files, and `backend/config.json` are git-ignored by default.
 - The NLLB-200 weights are licensed CC-BY-NC 4.0 (non-commercial). TranslateGemma is under the Gemma Terms of Use. Review both if your use is commercial.

@@ -51,6 +51,33 @@ class SubtitleTranslationService:
                            self.cache_namespace)
         return out
 
+    def batches(self, texts):
+        size = getattr(self.engine, 'batch_size', 1)
+        for i in range(0, len(texts), size):
+            yield texts[i:i + size]
+
+    def translate_groups(self, texts, src, tgt):
+        if len(texts) == 1:
+            return [self.translate_one(texts[0], src, tgt)]
+        keys = [normalize_text(text) for text in texts]
+        results = {'': ''}
+        missing = []
+        for key in dict.fromkeys(keys):
+            if key:
+                hit = (self.cache.get(key, src, tgt, self.cache_namespace)
+                       if self.cache is not None else None)
+                if hit is None:
+                    missing.append(key)
+                else:
+                    results[key] = hit
+        self.cache_hits += len(keys) - len(missing)
+        if missing:
+            for key, value in zip(missing, self.engine.translate_batch(missing, src, tgt)):
+                results[key] = value
+                if self.cache is not None:
+                    self.cache.put(key, src, tgt, value, self.cache_namespace)
+        return [results[key] for key in keys]
+
     def assemble(self, cues: list[SubtitleCue], groups: list[CueGroup],
                  translations: list[str]) -> list[SubtitleCue]:
         out = [SubtitleCue(c.index, c.start_ms, c.end_ms, c.text)
@@ -80,7 +107,10 @@ class SubtitleTranslationService:
         self.cache_hits = 0
         groups, texts = self.prepare(cues)
 
-        if workers > 1 and len(texts) > 1:
+        if self.engine.name == 'api':
+            translations = [value for batch in self.batches(texts)
+                            for value in self.translate_groups(batch, source_language, target_language)]
+        elif workers > 1 and len(texts) > 1:
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 translations = list(pool.map(
                     lambda t: self.translate_one(t, source_language,

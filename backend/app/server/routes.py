@@ -1,4 +1,4 @@
-"""HTTP + WebSocket API routes (all local-only, no cloud calls).
+"""HTTP + WebSocket API routes for local and opt-in cloud translation.
 
 Endpoints
     GET  /api/health                     liveness + engine overview
@@ -30,6 +30,7 @@ from ..subtitles import (SubtitleParseError, SubtitleTranslationService,
                          detect_format, parse, write)
 from ..subtitles.cache import engine_cache_namespace
 from .registry import maybe_unload
+from .cloud import resolve_engine
 from .sessions import SessionStore
 
 router = APIRouter()
@@ -42,7 +43,7 @@ API_VERSION = "1.1.0"
 # --------------------------------------------------------------------------- #
 def _get_engine_or_400(request: Request, name: str | None):
     try:
-        return request.app.state.registry.get(name)
+        return resolve_engine(request, name)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -264,7 +265,7 @@ async def ws_subtitles(websocket: WebSocket):
             await websocket.close()
             return
         cues = parse(content, fmt)
-        engine = app_state.registry.get(msg.get("engine") or None)
+        engine = resolve_engine(websocket, msg.get("engine") or None)
         engine.load()
         service = SubtitleTranslationService(
             engine, cache=app_state.service_cache)
@@ -276,12 +277,11 @@ async def ws_subtitles(websocket: WebSocket):
             {"type": "progress", "done": 0, "total": len(groups)})
 
         translations = []
-        for k, group_text in enumerate(texts):
-            tr = await asyncio.to_thread(service.translate_one, group_text,
-                                         src, tgt)
-            translations.append(tr)
+        for batch in service.batches(texts):
+            translations.extend(await asyncio.to_thread(service.translate_groups,
+                                                         batch, src, tgt))
             await websocket.send_json(
-                {"type": "progress", "done": k + 1, "total": len(groups)})
+                {"type": "progress", "done": len(translations), "total": len(groups)})
 
         out = service.assemble(cues, groups, translations)
         session_id = app_state.sessions.add(out)
@@ -485,7 +485,7 @@ async def ws_transcribe(websocket: WebSocket):
     translation_engine = None
     if translate:
         try:
-            translation_engine = app_state.registry.get(engine_name)
+            translation_engine = resolve_engine(websocket, engine_name)
             await asyncio.to_thread(translation_engine.load)
         except Exception as exc:
             await _ws_send(websocket, {"type": "error",

@@ -2,7 +2,7 @@
 """Run the local API server (Phase 3).
 
 Binds to 127.0.0.1 ONLY - the extension talks to it on the same machine,
-and nothing else can reach it. All processing stays local.
+and uses local models unless a client opts into cloud translation.
 
 Usage (from the backend directory):
 

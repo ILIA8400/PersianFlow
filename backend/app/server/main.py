@@ -11,6 +11,8 @@ from ..subtitles import CacheStack, TranslationCache, build_cache_stack
 from .registry import EngineRegistry
 from .routes import API_VERSION, router
 from .sessions import SessionStore
+from .cloud import router as cloud_router
+from ..core.errors import EngineError
 
 # CORS: only Chrome extensions and local dev pages may call this server.
 _CORS_ORIGIN_REGEX = (
@@ -78,6 +80,11 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
                 pass
         return await call_next(request)
 
+    @app.exception_handler(EngineError)
+    async def engine_error(request, exc):
+        return JSONResponse({'detail': str(exc)}, status_code=502)
+
+    app.include_router(cloud_router)
     app.include_router(router)
     return app
 

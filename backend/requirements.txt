@@ -1,5 +1,5 @@
 # Phase 1 core dependencies
-requests>=2.31
+-r requirements-lite.txt
 huggingface_hub>=0.33
 psutil>=5.9
 
@@ -8,13 +8,6 @@ ctranslate2>=4.5
 transformers>=4.40
 sentencepiece>=0.1.99
 
-# Phase 3 local API server
-fastapi>=0.110
-uvicorn>=0.29
-websockets>=13
-python-multipart>=0.0.9
-
 # Phase 5 audio mode (ASR). Optional: without it the server still runs the
 # subtitle pipeline; /api/transcribe and /ws/transcribe accept "asr": "mock".
 faster-whisper>=1.0
-numpy>=1.26
