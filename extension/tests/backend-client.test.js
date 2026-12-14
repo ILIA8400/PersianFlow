@@ -4,6 +4,24 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const mod = require("../content/backend-client.js");
 
+test("live NLLB translates each sentence including a trailing fragment in order", async () => {
+  const client = new mod.BackendClient();
+  const requests = [];
+  let pending = false;
+  client.translateText = async (text, options) => {
+    assert.equal(pending, false);
+    assert.equal(options.engine, "nllb");
+    pending = true;
+    requests.push(text);
+    await Promise.resolve();
+    pending = false;
+    return { translation: String(requests.length) };
+  };
+  const result = await client.translateLiveCaption("It costs 3.50 today. But tomorrow", {engine: "nllb"});
+  assert.deepEqual(requests, ["It costs 3.50 today.", "But tomorrow"]);
+  assert.equal(result.translation, "1 2");
+});
+
 test("navigation discards an in-progress translation and closes its socket", async () => {
   FakeWebSocket.instances = [];
   const ctrl = new AbortController();

@@ -50,6 +50,44 @@
     return Math.min(requestedPx, cap);
   }
 
+  // YouTube moves CC independently of cue changes (including while paused).
+  function trackCaptions(player, box, base) {
+    var view = box.ownerDocument && box.ownerDocument.defaultView;
+    if (!view || !view.requestAnimationFrame) { return function () {}; }
+    var frame;
+    function place() {
+      if (!box.isConnected) { return; }
+      var bottom = base;
+      var captions = player.querySelectorAll('.caption-window, .ytp-caption-segment, .caption-visual-inline');
+      if (captions.length) {
+        var bounds = player.getBoundingClientRect();
+        var scale = bounds.height / player.clientHeight || 1;
+        var height = box.offsetHeight;
+        var limit = Math.max(0, player.clientHeight - height - 4);
+        var ranges = [];
+        captions.forEach(function (node) {
+          if (!node.textContent.trim() || !node.checkVisibility({
+            checkOpacity: true, checkVisibilityCSS: true
+          })) { return; }
+          var rect = node.getBoundingClientRect();
+          if (!rect.height || rect.bottom <= bounds.top || rect.top >= bounds.bottom) { return; }
+          ranges.push({ low: (bounds.bottom - rect.bottom) / scale - height - 10,
+            high: (bounds.bottom - rect.top) / scale + 10 });
+        });
+        ranges.sort(function (a, b) { return a.low - b.low; });
+        ranges.forEach(function (range) {
+          if (bottom > range.low && bottom < range.high) { bottom = Math.ceil(range.high); }
+        });
+        bottom = Math.min(bottom, limit);
+      }
+      var value = bottom + 'px';
+      if (box.style.bottom !== value) { box.style.bottom = value; }
+      frame = view.requestAnimationFrame(place);
+    }
+    place();
+    return function () { view.cancelAnimationFrame(frame); };
+  }
+
   function Overlay(playerEl, settings, doc) {
     this._player = playerEl;
     this._doc = doc || document;
@@ -101,6 +139,8 @@
       style.top = "auto";
     }
     style.maxWidth = "90%";
+    style.width = "max-content";
+    style.boxSizing = "border-box";
     style.padding = "8px 16px";
     style.background = hexToRgba(s.bgColor, s.bgOpacity);
     style.borderRadius = "6px";
@@ -132,7 +172,7 @@
     pillStyle.visibility = this._pillText ? "visible" : "hidden";
 
     this.relayout();
-    if (this._visible) { this._render(this._lastPayload || {}); }
+    if (this._visible) { this.show(this._lastPayload || {}); }
   };
 
   Overlay.prototype.relayout = function () {
@@ -175,9 +215,13 @@
     this._visible = true;
     this._box.style.visibility = "visible";
     this._box.style.opacity = "1";
+    if (this._stopTracking) { this._stopTracking(); }
+    this._stopTracking = this._settings.position === "bottom"
+      ? trackCaptions(this._player, this._box, this._settings.offsetY) : null;
   };
 
   Overlay.prototype.hide = function () {
+    if (this._stopTracking) { this._stopTracking(); this._stopTracking = null; }
     this._visible = false;
     this._box.style.opacity = "0";
     this._box.style.visibility = "hidden";
@@ -203,5 +247,5 @@
     this._root = null;
   };
 
-  return { Overlay: Overlay, effectiveFontSize: effectiveFontSize, hexToRgba: hexToRgba };
+  return { Overlay: Overlay, trackCaptions: trackCaptions, effectiveFontSize: effectiveFontSize, hexToRgba: hexToRgba };
 });

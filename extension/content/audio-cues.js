@@ -28,12 +28,12 @@
       "content/audio-cues.js (see manifest.json script order).");
   }
   if (typeof module === "object" && module.exports) {
-    module.exports = factory(settings);
+    module.exports = factory(settings, require("./overlay.js").trackCaptions);
     return;
   }
   root.PersianFlow = root.PersianFlow || {};
-  root.PersianFlow.audioCues = factory(settings);
-})(typeof self !== "undefined" ? self : this, function (settings) {
+  root.PersianFlow.audioCues = factory(settings, root.PersianFlow.overlay.trackCaptions);
+})(typeof self !== "undefined" ? self : this, function (settings, trackCaptions) {
   "use strict";
 
   var MAX_CUES = 12;          // bounded queue of pending timers
@@ -113,6 +113,7 @@
 
     this._ensureElement(s);
     var el = this._element;
+    el.style.visibility = "visible";
     var bilingual = s.overlayMode === "bilingual" && english && cue.translation;
     el.textContent = persian;
     if (bilingual) {
@@ -124,6 +125,8 @@
       el.appendChild(sub);
     }
 
+    if (this._stopTracking) { this._stopTracking(); }
+    this._stopTracking = trackCaptions(el.parentNode, el, (s.offsetY == null ? 56 : s.offsetY) + 14);
     var seconds = Math.max((cue.end || 0) - (cue.start || 0), 0);
     var showFor = Math.max(seconds, MIN_SHOW_SECONDS) + LINGER_SECONDS;
     this._scheduleClear(showFor * 1000);
@@ -145,8 +148,7 @@
     if (id) { this._timer.clearTimeout(id); }
     this._timers.__live = this._timer.setTimeout(function () {
       delete self._timers.__live;
-      if (self._element) { self._element.textContent = ""; }
-      self._on = false;
+      self.clearAll();
     }, ms);
     // Bounded bookkeeping: one live timer only.
   };
@@ -156,7 +158,11 @@
       this._timer.clearTimeout(this._timers[key]);
     }, this);
     this._timers = {};
-    if (this._element) { this._element.textContent = ""; }
+    if (this._stopTracking) { this._stopTracking(); this._stopTracking = null; }
+    if (this._element) {
+      this._element.textContent = "";
+      this._element.style.visibility = "hidden";
+    }
     this._on = false;
   };
 
@@ -191,6 +197,8 @@
       left: "50%",
       transform: "translateX(-50%)",
       maxWidth: "86%",
+      width: "max-content",
+      boxSizing: "border-box",
       padding: "8px 16px",
       borderRadius: "10px",
       background: bg,
