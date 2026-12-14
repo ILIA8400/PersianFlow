@@ -1,369 +1,220 @@
-# PersianFlow
+# PersianFlow | زیرنویس فارسی یوتیوب
 
-**[راهنمای فارسی نصب و استفاده در ویندوز](docs/windows.fa.md)** · [Build the Windows desktop packages](desktop/README.md)
+با پرشین‌فلو می‌توانید ویدیوهای انگلیسی یوتیوب را با زیرنویس فارسی یا دوزبانه ببینید و از فایل‌های صوتی و ویدیویی خودتان زیرنویس فارسی بسازید. نسخهٔ **۰٫۷٫۰** به‌صورت پیش‌فرض روی کامپیوتر شما ترجمه می‌کند. برای ترجمهٔ محلی به کلید API یا کارت گرافیک مجزا نیاز ندارید.
 
-**English → Persian YouTube subtitles with local models or your own API key.**
+**برای یوتیوب** برنامهٔ ویندوز ترجمه را انجام می‌دهد و افزونه آن را روی ویدیو نمایش می‌دهد. هر دو را راه‌اندازی کنید. **برای ترجمهٔ فایل** فقط برنامهٔ ویندوز کافی است.
 
-Local translation is the default. Cloud API mode works without local model weights and sends subtitle text to OpenAI or OpenRouter. Provider charges may apply.
+[نصب برنامه](#install) · [نصب افزونه](#extension) · [اولین ویدیو](#youtube) · [ترجمهٔ فایل](#files) · [ترجمهٔ ابری](#cloud) · [رفع مشکل](#help) · [راهنمای توسعه‌دهندگان](#dev)
 
-## Lite setup for Cloud API
+<a id="install"></a>
+## ۱. برنامه را روی ویندوز راه‌اندازی کنید
 
-From the repository root on Windows, run these commands in PowerShell.
+به ویندوز ۱۰ یا ۱۱ نسخهٔ ۶۴ بیتی نیاز دارید. برای یوتیوب، Chrome نسخهٔ ۱۱۶ یا جدیدتر پیشنهاد می‌شود. ترجمهٔ محلی پس از دریافت مدل‌ها بدون اینترنت هم کار می‌کند. تماشای یوتیوب و استفاده از سرویس‌های ابری به اینترنت نیاز دارد.
+
+فایل‌های آماده را در بخش **Assets** صفحهٔ [انتشارها](https://github.com/ILIA8400/PersianFlow/releases) بررسی کنید. اگر صفحه خالی است یا فقط فایل‌های **Source code** را می‌بینید، از [روش اجرای مستقیم از سورس](#source) استفاده کنید. گزینهٔ **Code → Download ZIP** کد پروژه را دانلود می‌کند و فایل نصب ویندوز داخل آن نیست.
+
+### روش اول — نصب با فایل آماده
+
+برای این روش نیازی به نصب جداگانهٔ Python ندارید. یکی از سه بستهٔ برنامه را انتخاب کنید.
+
+| فایل | حجم تقریبی | روش راه‌اندازی |
+|---|---:|---|
+| `PersianFlow-Offline.exe` | ۹۱۷ مگابایت | برای شروع با هر دو مدل، نصب‌کننده را اجرا کنید. NLLB و Whisper همراه برنامه نصب می‌شوند. |
+| `PersianFlow-Setup.exe` | ۱۲۱ مگابایت | نصب‌کننده را اجرا کنید و مدل‌های موردنیاز را بعداً از زبانهٔ «مدل‌ها» بگیرید. |
+| `PersianFlow-Portable.zip` | ۱۴۵ مگابایت | کل فایل را در پوشه‌ای قابل نوشتن استخراج کنید. `PersianFlow.exe` را اجرا کنید و مدل‌ها را از برنامه بگیرید. برای جابه‌جایی، کل پوشه را کپی کنید. |
+
+هر سه بسته پوشهٔ افزونه را دارند. `PersianFlow-Extension.zip` فقط برای نصب جداگانهٔ افزونه است. برای ساخت نسخهٔ قابل‌حمل همراه مدل‌ها، [راهنمای نصب آفلاین قابل‌حمل](docs/windows.fa.md) را ببینید.
+
+پس از اجرای برنامه به [انتخاب مدل](#models) بروید.
+
+<a id="source"></a>
+### روش دوم — اجرای مستقیم از سورس GitHub
+
+۱. [Python برای ویندوز](https://www.python.org/downloads/windows/) را نصب کنید. اجرای دسکتاپ با Python 3.14 نسخهٔ ۶۴ بیتی و Tcl/Tk آزمایش شده است. هنگام نصب، گزینهٔ افزودن Python به `PATH` را فعال کنید.
+
+۲. [سورس شاخهٔ main](https://github.com/ILIA8400/PersianFlow/archive/refs/heads/main.zip) را دانلود و استخراج کنید. پوشه‌ای را باز کنید که `backend`، `desktop` و `extension` کنار هم قرار دارند. در نوار آدرس همان پوشه `powershell` بنویسید و Enter بزنید.
+
+۳. برای بار اول، دستورهای زیر را به‌ترتیب اجرا کنید. نصب کتابخانه‌ها به اینترنت نیاز دارد. دستور سوم آیکون‌های لازم برای بارگذاری افزونه را می‌سازد.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend/requirements-lite.txt
-.\.venv\Scripts\python.exe backend/scripts/run_server.py
+.\.venv\Scripts\python.exe -m pip install -r desktop\requirements.txt
+.\.venv\Scripts\python.exe extension\tools\make_icons.py
+.\.venv\Scripts\python.exe desktop\main.py
 ```
 
-1. Load `extension/` unpacked in `chrome://extensions`. Reload any open YouTube tabs.
-2. In the popup choose **Engine → Cloud API**, select OpenAI or OpenRouter, and enter a Chat Completions model ID and provider key. For OpenRouter use a model ID with its publisher prefix, such as `openai/gpt-4o-mini`.
-3. **Test** sends a short sample. **Save & use** activates translation across enabled YouTube tabs. Switch back to a local engine at any time. Stop and restart Audio mode after switching engines.
-4. The OS keyring (Windows Credential Manager on Windows) stores keys separately for each extension installation and provider. Use **Delete key** before uninstalling. The browser syncs the model selection. Set up the key separately on each computer.
+برای اجراهای بعدی فقط دستور آخر را در همان پوشه اجرا کنید. تا وقتی از برنامه استفاده می‌کنید، پنجرهٔ PowerShell را باز نگه دارید. ساخت فایل‌های نصب برای این روش ضروری نیست.
 
-For local NLLB or Whisper support install `backend/requirements.txt` and follow the model instructions below. Lite supports captioned videos. Audio mode requires local Whisper and only sends transcripts for cloud translation.
+<a id="models"></a>
+## ۲. مدل مناسب را انتخاب کنید
 
-For CLI translation set `PERSIANFLOW_PROVIDER` to `openai` or `openrouter` and set the corresponding `OPENAI_API_KEY` or `OPENROUTER_API_KEY` environment variable. From `backend/` run `python -m app.cli --engine api --model gpt-4o-mini "Hello"` for OpenAI.
-
-## Current status
-
-**All six phases are implemented: local translation, subtitle processing,
-the FastAPI backend, Chrome extension, audio transcription, and persistent
-caching. The repository includes 213 backend and 111 extension automated
-tests; run them using the commands in [Testing](#testing).**
-
-| Phase | Scope | Status |
-|---|---|---|
-| 1 | Local translation engine, CLI, benchmarks | Done |
-| 2 | SRT/VTT subtitle translation (timestamp-preserving) + LRU cache | Done |
-| 3 | FastAPI backend (REST + WebSocket, localhost-only) | Done |
-| 4 | Chrome extension (Manifest V3) overlay | Done |
-| 5 | Audio mode (faster-whisper transcription) | Done |
-| 6 | Optimization (incl. SQLite cache persistence) | Done |
-
-Details: [docs/development-roadmap.md](docs/development-roadmap.md) · [docs/phases-2-3.md](docs/phases-2-3.md) · [docs/phase-4.md](docs/phase-4.md) · [docs/phase-5-6.md](docs/phase-5-6.md)
-
-## What works today
-
-- Two interchangeable local translation engines behind one interface:
-  - **Ollama + TranslateGemma 4B** — primary quality candidate (needs ~8 GB RAM)
-  - **NLLB-200-distilled-600M via CTranslate2 INT8** — measured in this repo: ~1.4 GB RAM, 212–811 ms/segment on a 2-core VM, much faster with batching
-- A **mock engine** for offline demos and tests (no model download needed)
-- Versioned, configurable translation prompts:
-  - `v1` — the official TranslateGemma prompt (per Google's prompt guide)
-  - `v2` — subtitle-tuned variant with optional context support
-  - custom prompt files with placeholder validation
-- CLI: translate one line, whole subtitle files (line-per-segment, blank lines preserved), **SRT/VTT subtitle files with exact timestamp preservation**, or interactively; latency stats; distinct exit codes
-- **Subtitle pipeline**: SRT/VTT parsing, context-aware cue grouping, boundary repair that splits each translated group back across its cues, and an LRU cache so duplicate lines translate once
-- **Local API server** (FastAPI, defaults to `127.0.0.1`): REST endpoints for text and subtitle translation, a bounded session store for the extension, and a WebSocket that streams translation progress group by group
-- **Chrome extension (Manifest V3)**: overlays Persian subtitles directly on YouTube —
-  - caption acquisition through the timedtext API (live-DOM observer as fallback),
-  - progressive WebSocket translation with live progress in the popup,
-  - session replay: re-watching a video costs zero re-translation,
-  - an RTL overlay with bilingual mode, colors, size, opacity and position
-    settings that apply live, working through pause/seek/speed, fullscreen
-    and player resizes
-- **Audio mode (Phase 5)**: for videos with no captions — the extension captures
-  tab audio (offscreen document + tabCapture), streams 16 kHz PCM to
-  `/ws/transcribe`, and shows live Persian cues from local faster-whisper
-  transcription; bounded queues with backpressure warnings keep memory flat
-- **Persistent translation cache (Phase 6, opt-in)**: SQLite-backed LRU that
-  survives backend restarts (`"cache": {"enabled": true}` in config.json)
-- Benchmark tool measuring model load time, RAM before/after, per-segment latency (avg/p50/p95), and throughput per batch size
-- 210 backend + 111 extension unit tests — all AI backends mocked, tests run without any model
-
-## Architecture
-
-```
-┌─────────────────────── Phases 1-3 (done) ─────────────────────────────┐
-│                                                                        │
-│  CLI (app/cli.py) ──► config ──► engine factory ──► engine instance    │
-│                                       │                                │
-│             ┌─────────────────────────┼──────────────────┐           │
-│             ▼                         ▼                  ▼           │
-│    OllamaTranslationEngine   CTranslate2NllbEngine    Mock            │
-│    (TranslateGemma 4B)      (NLLB-600M INT8)     (offline test)       │
-│             │                         │                                │
-│             ▼                         ▼                                │
-│    versioned prompts          FLORES-200 codes                         │
-│    (core/prompts.py)       (eng↔eng_Latn, fa↔pes_Arab)                │
-│                                                                        │
-│  Subtitle pipeline (app/subtitles):                                    │
-│    SRT/VTT ─► parse ─► context groups ─► engine + LRU cache            │
-│             ─► boundary repair ─► write (timestamps untouched)        │
-│                                                                        │
-│  Local server (app/server): FastAPI on 127.0.0.1                       │
-│    REST /api/* + WS /ws/subtitles + bounded session store              │
-└────────────────────────────────────────────────────────────────────────┘
-
-┌────────────────────── Phase 4 (done) ──────────────────┐
-│ Chrome extension (extension/, MV3, no build step)                    │
-│   timedtext captions ─► VTT ─► WS /ws/subtitles ─► RTL overlay       │
-│   synced to video.currentTime; sessions replayed without re-work     │
-│   popup: status + engine + appearance settings                        │
-└────────────────────────────────────────────────────────────────────┘
-
-┌────────────────────── Phase 5 (done) ──────────────────┐
-│ Audio mode: tab capture (offscreen doc) ─► WS /ws/transcribe ─►       │
-│ faster-whisper INT8 ─► translate ─► live RTL cue box (no captions   │
-│ needed; bounded queues + backpressure keep memory flat)              │
-└────────────────────────────────────────────────────────────────────┘
-
-┌────────────────────── Phase 6 (done) ──────────────────┐
-│ Optimization: SQLite persistent cache (opt-in), cache + pipeline     │
-│ benchmarks, upload caps, documentation polish                         │
-└────────────────────────────────────────────────────────────────────┘
-```
-
-Full component description: [docs/architecture.md](docs/architecture.md)
-
-## Requirements
-
-**Target hardware** (the design constraint — verified against it):
-
-- Windows 11, ~12 GB RAM, Intel Core i3 12th/13th gen, no dedicated GPU
-- CPU INT8 inference everywhere; models chosen so that RAM never exhausts
-
-**Software**
-
-- Python 3.11 or 3.12
-- For the Ollama engine: [Ollama for Windows](https://ollama.com/download)
-- For the NLLB engine: ~1 GB disk for the INT8 model (downloaded by script)
-- No separate FFmpeg installation is required by the current WAV/extension audio pipeline.
-
-## Installation (Windows)
-
-### 1. Python environment
-
-```bat
-git clone https://github.com/ILIA8400/PersianFlow.git
-cd PersianFlow\backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-(For development/tests: `pip install -r requirements-dev.txt`)
-
-### 2. Option A — NLLB engine (small, CPU-friendly)
-
-```bat
-python scripts\download_nllb_ct2.py
-```
-
-Downloads ~620 MB of INT8 weights into `models\nllb-200-distilled-600M-ct2-int8`. Runtime RAM is ~1.4 GB.
-
-### 2. Option B — Ollama engine (primary quality candidate)
-
-1. Install Ollama: <https://ollama.com/download>
-2. Pull the model:
-
-```bat
-ollama pull translategemma:4b
-```
-
-~3.3 GB download; Ollama recommends ~8 GB RAM for the 4B model. Start the Ollama desktop app, or run `ollama serve` in a terminal before using this engine.
-
-Both engines can be installed side by side and switched with one flag.
-
-### 3. Configuration (optional)
-
-Defaults work out of the box. To customize, copy `backend/config.example.json` to `backend/config.json` (it is git-ignored) and edit:
-
-| Setting | Default | Meaning |
-|---|---|---|
-| `default_engine` | `ollama` | `ollama`, `nllb`, or `mock` |
-| `ollama.model` | `translategemma:4b` | any Ollama model id |
-| `ollama.url` | `http://localhost:11434` | Ollama server address |
-| `nllb.model_path` | `models/nllb-200-distilled-600M-ct2-int8` | CT2 model directory (relative paths resolve from the project root) |
-| `nllb.compute_type` | `int8` | CPU quantization |
-| `nllb.beam_size` | `2` | beam search width |
-| `prompt_version` | `v1` | `v1` official TranslateGemma prompt, `v2` subtitle-tuned |
-| `limits.max_input_chars` | `5000` | rejects absurdly long segments |
-| `limits.batch_size` | `16` | segments per batch in file mode |
-| `server.port` | `8000` | local API server port |
-| `server.max_body_bytes` | `2097152` | subtitle upload cap (2 MB) |
-| `server.max_sessions` | `50` | stored translated cue sets |
-| `server.session_ttl_seconds` | `21600` | session expiry (6 h) |
-| `server.auto_unload` | `false` | free the NLLB model's RAM after large batches |
-
-## Usage
-
-All commands run from the `backend` directory with the venv active.
-
-```bat
-:: single sentence (uses the default engine from config)
-python -m app.cli "I have been working on this project."
-
-:: explicit engine / model
-python -m app.cli --engine ollama "Hello world"
-python -m app.cli --engine nllb "Hello world"
-
-:: translate a subtitle file (one segment per line) with latency stats
-python -m app.cli --engine nllb --file tests\data\benchmark_subtitles.txt --show-stats
-
-:: translate an SRT subtitle file (Phase 2 mode: timestamps preserved, contextual grouping)
-python -m app.cli --engine nllb --subtitles video.srt --show-stats
-
-:: same, with 4 parallel translation workers for the cue groups
-python -m app.cli --engine ollama --subtitles video.vtt --workers 4
-
-:: interactive mode
-python -m app.cli --engine ollama --interactive
-
-:: offline demo, no model needed
-python -m app.cli --engine mock "Hello world"
-
-:: Phase 5: transcribe a WAV file to a translated VTT (offline with the mock ASR)
-python -m app.cli --engine mock --asr mock --transcribe sample.wav
-
-:: subtitle-tuned prompt with previous-line context
-python -m app.cli --engine ollama --prompt-version v2 --context "Open the terminal" "Let me zoom in a bit"
-```
-
-**Exit codes:** `0` OK · `10` engine/model unavailable · `11` translation failed · `12` invalid input or configuration.
-
-**Batching note:** measured on 2 CPU cores, NLLB translates a segment in ~811 ms when sent one-by-one but ~212 ms at batch size 8. The Phase 4 extension sends whole cue lists once, so the backend can batch context-aware groups — never word-by-word.
-
-### Run the local API server (Phase 3)
-
-```bat
-python scripts\run_server.py
-python scripts\run_server.py --port 8000 --engine nllb
-```
-
-The server **defaults** to `127.0.0.1`. Keep this default for local-only use; `run_server.py` exposes a `--host` option, so do not override it with a network-facing address. Interactive docs (Swagger UI) are served at `http://127.0.0.1:8000/api/docs`.
-
-| Endpoint | Method | Purpose |
-|---|---|---|
-| `/api/health` (alias `/health`) | GET | liveness + default engine |
-| `/api/models` | GET | engines with load state |
-| `/api/translate` | POST | one text → translation (with cache + latency info) |
-| `/api/translate/subtitles` | POST | SRT/VTT (JSON or file upload) → translated file |
-| `/api/subtitles/sessions` | POST/GET | store/fetch translated cue sets by id |
-| `/ws/subtitles` | WebSocket | progressive translation + session replay |
-| `/api/asr` | GET | ASR engines with load state |
-| `/api/transcribe` | POST | WAV file → timestamped transcript (+ translation) |
-| `/ws/transcribe` | WebSocket | live PCM audio → streamed Persian cues |
-
-Example:
-
-```bat
-curl -X POST http://127.0.0.1:8000/api/translate -H "content-type: application/json" -d "{\"text\":\"Hello world\"}"
-```
-
-### Install the Chrome extension (Phase 4)
-
-1. Generate the toolbar icons once (Python standard library only, no pip):
-
-   ```bat
-   python extension\tools\make_icons.py
-   ```
-
-   (Until then Chrome shows its default puzzle icon — the extension works regardless.)
-
-2. Start the local backend as above (`python scripts\run_server.py` from `backend\`).
-
-3. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the `extension\` folder.
-
-4. Open a YouTube video with English captions. The Persian overlay appears once translation completes; the popup (toolbar icon) shows backend/engine/page status, lets you switch engines, re-translate the current video, and tune the overlay (bilingual mode, font, size, colors, opacity, anchor, distance).
-
-5. Videos are cached as backend sessions — revisiting replays instantly without re-translating (up to the 6 h session TTL).
-
-Details, permissions and troubleshooting: [extension/README.md](extension/README.md) · report: [docs/phase-4.md](docs/phase-4.md).
-
-### Benchmark a model yourself
-
-```bat
-python scripts\benchmark.py --engine nllb
-python scripts\benchmark.py --engine ollama --model translategemma:4b
-```
-
-Records model load time, RAM before/after, avg/p50/p95 latency per batch size, throughput, and sample translations for quality review. Results are saved as JSON under `backend\results\`.
-
-Phase 1 measured results: [docs/model-benchmarks.md](docs/model-benchmarks.md)
-
-## Testing
-
-```bat
-pip install -r requirements-dev.txt
-python -m pytest tests -q
-node --test extension\tests\*.test.js
-```
-
-213 backend tests covering (including engine-specific cache regression cases): language-code normalization, prompt building and validation, config layering, all three engines (HTTP/CTranslate2 fully mocked), CLI behavior and exit codes (including `--subtitles` mode), a benchmark end-to-end run, the full subtitle pipeline (parsers, grouping, boundary repair, cache, parallel workers), and the API server contract (REST error paths, WebSocket progress, session replay). No model downloads required.
-
-111 extension tests (Node 18+, zero npm dependencies) covering: WebVTT serialization, cue selection and sync semantics (pause/seek/speed/overlap), duplicate suppression, session cache eviction, settings validation, timedtext parsing and English-track picking, `ytInitialPlayerResponse` extraction, the WebSocket/REST client protocol against fakes, the tab-audio capturer (PCM conversion, socket protocol, lifecycle), the audio relay (offscreen orchestration, per-tab state) and the live audio cue box (timers, bilingual mode, bounds).
-
-## Privacy and security
-
-- NLLB and local Ollama process text on your machine. Cloud API sends text to the selected provider, which may route it to third-party model hosts.
-- The backend binds to `127.0.0.1` by default; CORS allows Chrome-extension origins and local development origins. Do not expose the server on a public interface.
-- The extension sends captions and captured audio to the local backend. Audio transcription stays local. The backend handles provider requests and keeps keys out of browser storage.
-- Subtitle uploads are capped at 2 MB; sessions and the translation cache are bounded, so memory stays predictable.
-- Model weights, generated model artifacts, environment files, and `backend/config.json` are git-ignored by default.
-- The NLLB-200 weights are licensed CC-BY-NC 4.0 (non-commercial). TranslateGemma is under the Gemma Terms of Use. Review both if your use is commercial.
-
-## Project structure
-
-```
-PersianFlow/
-├── backend/
-│   ├── app/
-│   │   ├── cli.py                 # CLI (text / file / subtitles / audio)
-│   │   ├── asr/                   # faster-whisper, WAV/PCM and streaming ASR
-│   │   ├── core/                  # config, prompts, factories and errors
-│   │   ├── engines/               # Ollama, CTranslate2/NLLB and mock
-│   │   ├── subtitles/             # parsers, grouping, splitting and caches
-│   │   ├── server/                # FastAPI REST/WebSocket API and sessions
-│   │   └── utils/                 # language-code helpers
-│   ├── scripts/                   # benchmarks, model tools and server launcher
-│   ├── tests/                     # backend automated tests
-│   ├── results/                   # benchmark reports (JSON)
-│   ├── config.example.json
-│   ├── requirements.txt
-│   └── requirements-dev.txt
-├── docs/
-├── extension/                     # Chrome Manifest V3 extension
-│   ├── content/                   # captions, sync, overlays, audio cues, client
-│   ├── background/                # service worker and audio capture/relay
-│   ├── offscreen/                 # tab-audio processing and WebSocket bridge
-│   ├── popup/                     # status, engine and appearance controls
-│   ├── tests/                     # Node unit tests (no npm dependencies)
-│   ├── tools/make_icons.py        # stdlib-only icon generator
-│   └── icons/                     # generated PNGs (git-ignored)
-├── models/                        # downloaded models (git-ignored)
-├── .gitignore
-└── README.md
-```
-
-## Roadmap
-
-All six phases are complete. Ideas beyond v1: quality evaluation suites,
-streaming batching improvements, other source languages.
-
-## Troubleshooting
-
-| Symptom | Fix |
+| می‌خواهید چه کاری انجام دهید؟ | چه چیزی لازم دارید؟ |
 |---|---|
-| `engine unavailable: cannot reach Ollama` | Start the Ollama app, or `ollama serve`. Default URL `http://localhost:11434`. |
-| `model 'translategemma:4b' is not present` | `ollama pull translategemma:4b` |
-| `NLLB model directory not found` | Run `python scripts\download_nllb_ct2.py`, or set `nllb.model_path` in `backend/config.json`. |
-| `ctranslate2/transformers are not installed` | `pip install -r requirements.txt` |
-| Translations feel slow | Use batch mode (`--file`, batch size from config) and the NLLB engine on low-RAM machines; see the benchmark doc. |
-| Ollama feels RAM-hungry on 12 GB | Prefer NLLB INT8 (~1.4 GB), or close Ollama when unused (`ollama stop translategemma:4b`), or enable `server.auto_unload` for the NLLB engine. |
-| `cannot parse subtitle file` | Check the file is SRT or VTT (`WEBVTT` header) with `-->` timing lines; or pass `--subtitle-format srt/vtt` explicitly. |
-| Server returns 413 | Subtitle upload exceeds the 2 MB cap — split the file or raise `server.max_body_bytes`. |
-| `unsupported language 'xx'` | Only `en` (English) and `fa` (Persian) are wired up in Phase 1; aliases like `fa-IR`, `fas`, `Persian` are accepted. |
-| Popup: `Backend — Offline` | The extension needs the local server: `python scripts\run_server.py` from `backend\`. |
-| Overlay missing on a live stream | Live videos have no timedtext track; the extension falls back to live capture — enable YouTube CC. |
-| Persian overlay overlaps YouTube's own captions | Turn YouTube CC off (the extension works without it), or raise the overlay distance in the popup. |
+| ترجمهٔ زیرنویس انگلیسی یوتیوب یا فایل SRT و VTT | مدل **NLLB** برای ترجمهٔ سریع روی پردازنده، حدود ۶۵۴ مگابایت |
+| ترجمهٔ ویدیوی بدون زیرنویس یا فایل صوتی | مدل **Whisper base.en** برای تشخیص گفتار انگلیسی، حدود ۱۴۸ مگابایت، به‌علاوهٔ یک موتور ترجمه |
+| استفاده از مدل محلی بزرگ‌تر | [Ollama برای ویندوز](https://ollama.com/download/windows) و مدل `translategemma:4b` با دانلود حدود ۳٫۳ گیگابایت |
+| ترجمهٔ زیرنویس یوتیوب با کلید شخصی | [OpenAI یا OpenRouter](#cloud) بدون نیاز به NLLB |
 
-## Documentation
+برای شروع محلی، در **مدل‌ها** کنار «ترجمه سریع» روی **دریافت یا تعمیر** بزنید. در نسخهٔ آفلاین مستقیماً به **خانه** بروید و **تست ترجمه** را بزنید. نمایش ترجمهٔ فارسی یعنی موتور محلی آماده است. اولین درخواست ممکن است به‌خاطر بارگذاری مدل بیشتر طول بکشد.
 
-- [docs/architecture.md](docs/architecture.md) — components, interfaces, data flow
-- [docs/development-roadmap.md](docs/development-roadmap.md) — phase plan and acceptance criteria
-- [docs/model-benchmarks.md](docs/model-benchmarks.md) — measured model performance
-- [docs/phases-2-3.md](docs/phases-2-3.md) — subtitle pipeline + local server report
-- [docs/phase-4.md](docs/phase-4.md) — Chrome extension report
-- [extension/README.md](extension/README.md) — extension install, permissions, troubleshooting
+- اگر دانلود را متوقف کردید، دوباره **دریافت یا تعمیر** را بزنید. اگر فایل‌های مدل را دارید، با **از پوشه** مسیر پوشهٔ حاوی `model.bin` را انتخاب کنید. برنامه فایل‌ها را با SHA-256 بررسی و موارد ناقص یا ناسازگار را دانلود می‌کند.
+- برای Ollama، پس از نصب و اجرای آن، در **مدل‌ها** روی **دریافت مدل** بزنید. در **تنظیمات** استفاده از Ollama را فعال کنید و **ذخیره و اجرا** را بزنید. گزینهٔ «خودکار» در افزونه از موتور پیش‌فرض برنامه استفاده می‌کند.
+
+<a id="extension"></a>
+## ۳. افزونه را در مرورگر نصب کنید
+
+۱. در برنامه به **راهنما ← پوشه افزونه** بروید و مسیر پوشه را کپی کنید. اگر افزونه را جداگانه گرفته‌اید، ZIP را در یک پوشهٔ ثابت استخراج کنید. داخل پوشهٔ انتخابی باید `manifest.json` را ببینید.
+
+۲. آدرس مربوط به مرورگر خود را در نوار آدرس وارد کنید. در زبانهٔ راهنمای برنامه هم می‌توانید با کلیک روی نام مرورگر آدرس را کپی کنید.
+
+| مرورگر | صفحهٔ مدیریت افزونه‌ها |
+|---|---|
+| Chrome | `chrome://extensions/` |
+| Edge | `edge://extensions/` |
+| Brave | `brave://extensions/` |
+| Opera | `opera://extensions/` |
+
+۳. **Developer mode** را روشن کنید. روی **Load unpacked** بزنید و پوشهٔ حاوی `manifest.json` را انتخاب کنید. پوشه را پس از نصب جابه‌جا یا حذف نکنید.
+
+۴. از منوی افزونه‌های مرورگر، PersianFlow را به نوار ابزار سنجاق کنید. تب‌های باز یوتیوب را تازه کنید. با باز کردن افزونه باید در قسمت **وضعیت** عبارت «متصل» را ببینید.
+
+افزونه از Manifest V3 و امکانات ضبط صدای تب در Chromium استفاده می‌کند. عملکرد حالت صوتی در همهٔ مرورگرهای جدول آزمایش نشده است.
+
+<a id="youtube"></a>
+## اولین ویدیو را ترجمه کنید
+
+۱. برنامه را باز نگه دارید. برای استفاده در پس‌زمینه می‌توانید پنجره را ببندید. آیکون برنامه کنار ساعت ویندوز می‌ماند.
+
+۲. در `www.youtube.com` ویدیویی با زیرنویس انگلیسی باز کنید. از دکمهٔ **فا** روی پخش‌کننده یا میانبر `Alt+Shift+P` برای روشن و خاموش کردن ترجمه استفاده کنید. وضعیت ترجمه را از پنجرهٔ افزونه ببینید.
+
+۳. اگر افزونه از شما خواست **CC** را روشن کنید، زیرنویس انگلیسی یوتیوب را فعال کنید تا متن روی صفحه خوانده شود. اگر ویدیو زیرنویس ندارد، پس از نصب Whisper، در همان تب پنجرهٔ افزونه را باز کنید و **ترجمه از صدا** را روشن کنید. برای پایان ضبط، همان کلید را خاموش کنید.
+
+| قابلیت | کجا پیدایش کنید؟ |
+|---|---|
+| فارسی یا دوزبانه | در بخش **ترجمه**، گزینهٔ **نمایش** را تغییر دهید. |
+| قلم وزیرمتن، اندازه، رنگ، تیرگی و موقعیت | **ظاهر و زمان‌بندی** را باز کنید و نتیجه را در پیش‌نمایش ببینید. |
+| هماهنگ کردن زیرنویس زمان‌بندی‌شده | اگر متن نیم ثانیه زود می‌آید، تأخیر را `500` بگذارید. اگر نیم ثانیه دیر می‌آید، `-500` بگذارید. بازهٔ تنظیم ۱۰ ثانیه در هر جهت است. |
+| جست‌وجو و پرش به زمان جمله | در **متن، دانلود و تاریخچه** ویدیو را انتخاب کنید، عبارت را جست‌وجو کنید و روی جمله بزنید. |
+| کپی متن یا دانلود SRT | در همان بخش روی **کپی** یا **SRT** بزنید. برای ویدیوی جاری نیازی به روشن کردن تاریخچه نیست. |
+| ترجمه با موتور دیگر | موتور جدید را انتخاب کنید و **ترجمه دوباره ویدیو** را بزنید. در حالت صوتی، ضبط را خاموش و دوباره روشن کنید. |
+
+جست‌وجو و خروجی SRT به متن کامل زمان‌بندی‌شده نیاز دارند. در حالت خواندن زندهٔ CC یا ترجمه از صدای تب، برای تولید فایل زیرنویس از [ترجمهٔ فایل محلی](#files) استفاده کنید.
+
+<a id="files"></a>
+## ترجمهٔ فایل روی کامپیوتر
+
+در زبانهٔ **فایل** روی **انتخاب فایل** بزنید یا فایل را روی پنجرهٔ برنامه بکشید. نام و مسیر خروجی را انتخاب کنید. برای حفظ نسخهٔ اصلی، فایل خروجی را با نام دیگری ذخیره کنید.
+
+| ورودی | خروجی |
+|---|---|
+| زیرنویس `SRT` یا `VTT` با کدگذاری UTF-8 و حداکثر حجم ۲ مگابایت | زیرنویس فارسی با همان قالب و زمان‌بندی، مانند `movie.fa.srt` |
+| صدا یا ویدیوی انگلیسی مانند `MP3`، `WAV`، `MP4`، `MKV` یا `WebM` | فایل `SRT` فارسی مستقل از ویدیو، با استفاده از Whisper و موتور محلی |
+
+برای تماشای فیلم، فایل SRT را از منوی زیرنویس پخش‌کننده باز کنید. برنامه رسانه را در قطعه‌های ۳۰ ثانیه‌ای پردازش می‌کند. اگر جمله‌ای در مرز دو قطعه باشد ممکن است نیاز به ویرایش داشته باشد. انتخاب ترجمهٔ ابری در افزونه روی فایل‌های دسکتاپ اثری ندارد.
+
+<a id="cloud"></a>
+## استفادهٔ اختیاری از OpenAI یا OpenRouter
+
+برنامهٔ دسکتاپ یا [سرور سبک](#lite) باید در حال اجرا باشد. برای زیرنویس متنی به دانلود مدل محلی نیازی ندارید. برای ترجمه از صدا، تشخیص گفتار همچنان روی دستگاه با Whisper انجام می‌شود.
+
+1. در افزونه از منوی **موتور ترجمه**، **ترجمه ابری** را انتخاب کنید.
+2. سرویس، شناسهٔ مدل سازگار با Chat Completions و کلید API خودتان را وارد کنید. نمونهٔ شناسه برای OpenAI برابر `gpt-4o-mini` و برای OpenRouter برابر `openai/gpt-4o-mini` است.
+3. **آزمون** پیام کوتاه `Hello!` را به سرویس می‌فرستد. پس از موفقیت، **ذخیره و فعال‌سازی** را بزنید. با فعال‌سازی، متن زیرنویس یا متن پیاده‌شده از صدا در تب‌های فعال یوتیوب برای سرویس انتخابی ارسال می‌شود و ممکن است هزینه داشته باشد.
+4. برای بازگشت به ترجمهٔ محلی، NLLB یا Ollama را انتخاب کنید. برای پاک کردن کلید، سرویس مربوط را انتخاب کنید و **حذف کلید** را بزنید.
+
+## تنظیمات، حریم خصوصی و به‌روزرسانی
+
+- **منابع سیستم** — در خانه مصرف پردازنده و حافظه را ببینید. در تنظیمات می‌توانید مصرف کم پردازنده، زبان، پوستهٔ تاریک و اجرای خودکار نسخهٔ نصب‌شده را تنظیم کنید. برنامه پس از حدود پنج دقیقه بی‌کاری مدل‌های داخلی را از حافظه آزاد می‌کند.
+- **تاریخچهٔ مرورگر** — ذخیرهٔ تاریخچه به‌طور پیش‌فرض خاموش است. با فعال‌سازی، عنوان و متن زمان‌بندی‌شدهٔ حداکثر ۳۰ ویدیو تا سقف مجموع ۶ مگابایت در همان مرورگر نگهداری می‌شود. برای حذف از **پاک کردن تاریخچه** استفاده کنید.
+- **کش دسکتاپ** — ذخیرهٔ ترجمه روی دیسک به‌طور پیش‌فرض روشن است. در **تنظیمات** آن را غیرفعال کنید و **ذخیره و اجرا** را بزنید. برای حذف ترجمه‌های قبلی **پاک کردن کش** را بزنید. پاک کردن تاریخچهٔ افزونه و کش دسکتاپ دو کار جداگانه‌اند.
+- **محل داده‌ها** — مدل‌ها، تنظیمات و کش در نسخهٔ نصب‌شده در `%LOCALAPPDATA%\PersianFlow` و در نسخهٔ قابل‌حمل در پوشهٔ `data` کنار برنامه قرار دارند. گزینهٔ **پشتیبان تنظیمات** فقط تنظیمات برنامه را در فایل JSON ذخیره می‌کند.
+- **کلید API** — در ویندوز، Credential Manager کلید را جداگانه برای هر سرویس و نصب افزونه ذخیره می‌کند. انتخاب مدل ممکن است با مرورگر همگام شود. کلید را روی هر دستگاه جداگانه وارد کنید و پیش از حذف یا تغییر مسیر افزونه آن را پاک کنید.
+- **به‌روزرسانی و حذف** — از **تنظیمات ← به‌روزرسانی** نسخهٔ منتشرشده در GitHub را بررسی کنید. پیش از نصب دستی یا حذف، از منوی کنار ساعت **خروج** را بزنید. پس از به‌روزرسانی، در صفحهٔ مدیریت افزونه‌ها روی **Reload** بزنید و تب یوتیوب را تازه کنید. حذف نسخهٔ نصب‌شده پوشهٔ داده‌ها را نگه می‌دارد.
+
+<a id="help"></a>
+## رفع مشکل
+
+| مشکل | راه‌حل |
+|---|---|
+| در ZIP فایل اجرایی پیدا نمی‌کنم | اگر پوشه‌های `backend` و `desktop` را می‌بینید، [دستورهای اجرای سورس](#source) را انجام دهید. |
+| مرورگر هنگام نصب افزونه خطای آیکون یا manifest می‌دهد | ZIP را استخراج کنید و پوشهٔ حاوی `manifest.json` را انتخاب کنید. برای سورس، دستور `make_icons.py` را از ریشهٔ پروژه اجرا کنید. |
+| افزونه می‌گوید «برنامه را اجرا کنید» | برنامه را باز کنید، چند ثانیه صبر کنید و افزونه را دوباره باز کنید. برای نسخهٔ قابل‌حمل، `PersianFlow.exe` را دستی اجرا کنید. در صورت نیاز از صفحهٔ خانه **راه‌اندازی دوباره** را بزنید. |
+| برنامه متصل است ولی ترجمه نمی‌بینم | برای موتور محلی، ابتدا **تست ترجمه** را بررسی کنید. دکمهٔ «فا» را روشن کنید، زبان CC را انگلیسی بگذارید و **ترجمه دوباره ویدیو** را بزنید. |
+| ترجمهٔ صدا کار نمی‌کند | نصب Whisper و موتور ترجمه را بررسی کنید. در تب ویدیوی در حال پخش، حالت صوتی را دوباره فعال کنید. نسخهٔ Lite فقط زیرنویس متنی را پشتیبانی می‌کند. |
+| دانلود مدل نیمه‌کاره مانده | فضای آزاد و دسترسی به Hugging Face را بررسی کنید. در زبانهٔ مدل‌ها دوباره **دریافت یا تعمیر** را بزنید. |
+| فایل VTT یا SRT پذیرفته نمی‌شود | فایل را با UTF-8 ذخیره کنید، زمان‌های دارای `-->` و سربرگ `WEBVTT` برای VTT را بررسی کنید. فایل بزرگ‌تر از ۲ مگابایت را تقسیم کنید. |
+| میانبر کار نمی‌کند | در Chrome به `chrome://extensions/shortcuts` بروید و تداخل میانبر را بررسی کنید. دکمهٔ «فا» هم همین کار را انجام می‌دهد. |
+
+<a id="dev"></a>
+## راهنمای توسعه‌دهندگان
+
+دستورهای PowerShell این بخش از ریشهٔ مخزن اجرا می‌شوند، مگر جایی که مسیر دیگری مشخص شده باشد. برای ساخت بسته‌های ویندوز با Inno Setup و اجرای تست نصب، [راهنمای ساخت دسکتاپ](desktop/README.md) را ببینید.
+
+<a id="lite"></a>
+### سرور سبک برای زیرنویس ابری
+
+این روش برای استفاده از افزونه و API ابری بدون پنل دسکتاپ است. پس از اجرای سرور، پنجرهٔ ترمینال را باز بگذارید، [افزونه را نصب](#extension) و [سرویس ابری را تنظیم](#cloud) کنید.
+
+```powershell
+python -m venv .venv-lite
+.\.venv-lite\Scripts\python.exe -m pip install -r backend\requirements-lite.txt
+.\.venv-lite\Scripts\python.exe extension\tools\make_icons.py
+.\.venv-lite\Scripts\python.exe backend\scripts\run_server.py
+```
+
+### سرور محلی، CLI و API
+
+برای اجرای مستقل بک‌اند با NLLB از دستورهای زیر استفاده کنید. سرور مستقل تنظیمات را از `backend/config.json` می‌خواند. [نمونهٔ تنظیمات](backend/config.example.json) را برای تغییر موتور، مسیر مدل، پورت، کش و محدودیت‌ها ببینید. موتور پیش‌فرض بک‌اند مستقل Ollama است. دستور زیر NLLB را انتخاب می‌کند.
+
+```powershell
+python -m venv .venv-dev
+.\.venv-dev\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+Push-Location backend
+..\.venv-dev\Scripts\python.exe scripts\download_nllb_ct2.py
+..\.venv-dev\Scripts\python.exe -X utf8 -m app.cli --engine nllb "Hello world"
+..\.venv-dev\Scripts\python.exe scripts\run_server.py --engine nllb
+Pop-Location
+```
+
+سرور را با `Ctrl+C` متوقف کنید. برای ترجمهٔ فایل، اجرای تعاملی، آزمایش بدون مدل و سنجش سرعت، از ریشهٔ پروژه و با محیط توسعهٔ مرحلهٔ قبل اجرا کنید. گزینهٔ `-X utf8` از خطای `charmap` هنگام چاپ متن فارسی در ویندوز جلوگیری می‌کند.
+
+```powershell
+Push-Location backend
+..\.venv-dev\Scripts\python.exe -X utf8 -m app.cli --engine nllb --subtitles video.srt --show-stats
+..\.venv-dev\Scripts\python.exe -X utf8 -m app.cli --engine ollama --interactive
+..\.venv-dev\Scripts\python.exe -X utf8 -m app.cli --engine mock "Hello world"
+..\.venv-dev\Scripts\python.exe -X utf8 scripts\benchmark.py --engine nllb
+Pop-Location
+```
+
+برای CLI ابری، متغیر `PERSIANFLOW_PROVIDER` را روی `openai` یا `openrouter` تنظیم کنید و متغیر متناظر `OPENAI_API_KEY` یا `OPENROUTER_API_KEY` را در محیط اجرا قرار دهید. در CLI از `--engine api --model` همراه شناسهٔ مدل استفاده کنید.
+
+برنامهٔ دسکتاپ اولین پورت آزاد از `17870` تا `17873` روی `127.0.0.1` را انتخاب می‌کند. افزونه با `GET /desktop` برنامه را پیدا می‌کند و تا پیش از اولین اتصال در هر نشست مرورگر، سرور مستقل روی پورت `8000` را هم امتحان می‌کند. برای بازگشت از دسکتاپ به سرور مستقل، از برنامه خارج شوید و مرورگر را کاملاً ببندید و دوباره باز کنید.
+
+در زمان اجرای سرور مستقل، [مستندات تعاملی API](http://127.0.0.1:8000/api/docs) روی پورت پیش‌فرض در دسترس است.
+
+| روش | مسیر | کاربرد |
+|---|---|---|
+| GET | `/api/health`، `/api/models`، `/api/asr` | وضعیت سرویس و مدل‌ها |
+| POST | `/api/translate`، `/api/translate/subtitles` | ترجمهٔ متن و زیرنویس |
+| POST / GET | `/api/subtitles/sessions` و `/api/subtitles/sessions/{session_id}` | ذخیره و بازیابی زیرنویس یک نشست |
+| POST | `/api/transcribe` | تبدیل WAV به متن زمان‌بندی‌شده با ترجمهٔ اختیاری |
+| WebSocket | `/ws/subtitles`، `/ws/transcribe` | پیشرفت ترجمه و پردازش زندهٔ صدا |
+
+### اجرای تست‌ها
+
+با محیط `.venv-dev` ساخته‌شده در بخش قبل و Node.js نسخهٔ ۲۲ یا جدیدتر، از ریشهٔ مخزن اجرا کنید. تست‌های واحد به دانلود مدل نیاز ندارند. برای تست واقعی صدا و نصب‌کننده، [راهنمای تست دسکتاپ](desktop/README.md) را ببینید.
+
+```powershell
+Push-Location backend
+..\.venv-dev\Scripts\python.exe -m pytest tests -q
+Pop-Location
+.\.venv-dev\Scripts\python.exe -m unittest discover desktop/tests
+node --test extension/tests/*.test.js
+```
+
+### مستندات و مجوزها
+
+- [راهنمای ویندوز](docs/windows.fa.md) · [ساخت بسته‌های نصب](desktop/README.md) · [ساختار و مجوزهای افزونه](extension/README.md)
+- [معماری](docs/architecture.md) · [نتایج سنجش مدل‌ها](docs/model-benchmarks.md) · [پردازش زیرنویس و API](docs/phases-2-3.md) · [تشخیص گفتار و کش](docs/phase-5-6.md)
+- وزن‌های [NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-600M) مجوز **CC BY-NC 4.0** برای استفادهٔ غیرتجاری دارند. استفاده از TranslateGemma تابع [شرایط Gemma](https://ai.google.dev/gemma/terms) است. قلم وزیرمتن همراه [مجوز OFL](extension/fonts/OFL.txt) توزیع می‌شود.
