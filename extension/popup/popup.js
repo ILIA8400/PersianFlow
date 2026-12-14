@@ -34,7 +34,7 @@
       'Test sends “Hello!”. Save & use sends subtitles and transcripts to the selected provider. Charges may apply.':'آزمون، پیام Hello! را ارسال می‌کند. با ذخیره و فعال‌سازی، متن زیرنویس و گفتار به سرویس انتخابی ارسال می‌شود و ممکن است هزینه داشته باشد.',
       Test:'آزمون', 'Save & use':'ذخیره و فعال‌سازی', 'Delete key':'حذف کلید', Overlay:'نمایش', 'Persian only':'فقط فارسی',
       'English + Persian':'دوزبانه', 'Re-translate this video':'ترجمه دوباره ویدیو', Appearance:'ظاهر و زمان‌بندی',
-      'Delay (ms)':'تأخیر (میلی‌ثانیه)', Font:'قلم', 'System UI':'پیش‌فرض سیستم', 'Vazirmatn (if installed)':'وزیرمتن (در صورت نصب)',
+      'Delay (ms)':'تأخیر (میلی‌ثانیه)', Font:'قلم', 'System UI':'پیش‌فرض سیستم', Vazirmatn:'وزیرمتن',
       'Font size':'اندازه قلم', 'Distance from edge':'فاصله از لبه', 'Background opacity':'تیرگی زمینه', Anchor:'موقعیت',
       'Bottom (above the control bar)':'پایین', Top:'بالا', Text:'متن', Background:'زمینه', 'Reset settings':'بازنشانی تنظیمات',
       'Open PersianFlow':'اجرای برنامه', 'Preview mode — running outside Chrome with sample data.':'پیش‌نمایش با اطلاعات نمونه'
@@ -372,7 +372,7 @@
     $("model-id").value = (typeof state.settings.engine === "string" && state.settings.engine.startsWith(prefix))
       ? state.settings.engine.slice(prefix.length) : models[0];
     $("api-key").value = "";
-    $("api-key").placeholder = "Enter key";
+    $("api-key").placeholder = t('کلید را وارد کنید','Enter key');
     cloudAction("status");
   }
 
@@ -387,7 +387,7 @@
     }
     var controls = document.querySelectorAll("#engine-select, #cloud button, #cloud input, #cloud select");
     controls.forEach(function (el) { el.disabled = true; });
-    status.textContent = action === "test" ? "Testing connection…" : "Checking…";
+    status.textContent = action === 'test' ? t('آزمون اتصال…','Testing connection…') : t('بررسی…','Checking…');
     try {
       var response = await fetch(BASE_URL + "/api/cloud/" + action, {
         method: "POST", headers: {"Content-Type": "application/json"},
@@ -395,26 +395,26 @@
       });
       var data = await response.json();
       if (!response.ok) {
-        status.textContent = response.status === 404 ? "Update and restart PersianFlow." : data.detail;
+        status.textContent = response.status === 404 ? t('برنامه را به‌روزرسانی و دوباره اجرا کنید.','Update and restart PersianFlow.') : data.detail;
         return;
       }
-      $("api-key").placeholder = data.configured ? "Stored · enter to replace" : "Enter key";
+      $("api-key").placeholder = data.configured ? t('برای تغییر، کلید جدید وارد کنید','Stored · enter to replace') : t('کلید را وارد کنید','Enter key');
       if (action === "save") {
         $("api-key").value = "";
         var engine = "api:v1:" + provider + ":" + model;
         await env.storage.set({engine: engine});
         state.settings.engine = engine;
-        status.textContent = "Active · " + model;
+        status.textContent = t('فعال · ','Active · ') + model;
       } else if (action === "delete") {
         $("api-key").value = "";
-        status.textContent = "Key deleted. Choose another engine or add a key.";
+        status.textContent = t('کلید حذف شد. یک موتور دیگر انتخاب کنید یا کلید جدید وارد کنید.','Key deleted. Choose another engine or add a key.');
       } else if (action === "test") {
-        status.textContent = "Connected · " + model;
+        status.textContent = t('متصل · ','Connected · ') + model;
       } else {
-        status.textContent = data.configured ? "Key stored" : "No key stored for this provider";
+        status.textContent = data.configured ? t('کلید ذخیره شده است','Key stored') : t('کلیدی برای این سرویس ذخیره نشده است','No key stored for this provider');
       }
     } catch (err) {
-      status.textContent = "Could not complete request. Check the local server and try again.";
+      status.textContent = t('اتصال به برنامه را بررسی و دوباره تلاش کنید.','Could not complete request. Check the local server and try again.');
     } finally {
       controls.forEach(function (el) { el.disabled = false; });
     }

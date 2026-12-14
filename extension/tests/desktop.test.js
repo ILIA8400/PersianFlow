@@ -19,3 +19,11 @@ test('history is opt-in and timing corrections are bounded', () => {
   assert.equal(settings.validateSettings({delayMs:99999}).delayMs, 10000);
   assert.equal(settings.validateSettings({delayMs:-1234}).delayMs, -1234);
 });
+
+test('a desktop restart does not silently switch to the legacy server', async () => {
+  const session = {get: async () => ({pfDesktop:'http://127.0.0.1:17871'})};
+  const self = {chrome:{storage:{session}}};
+  const fetch = async () => { throw Error('offline'); };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../content/discovery.js'), 'utf8'), {self,fetch,AbortSignal});
+  assert.equal(await self.discoverPersianFlow(), 'http://127.0.0.1:17871');
+});

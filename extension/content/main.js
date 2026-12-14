@@ -81,6 +81,7 @@
     status.videoId = state.videoId;
     status.enabled = state.settings ? state.settings.enabled : false;
     state.lastStatus = status;
+    if (patch.phase === 'backend-down' && !reconnecting) reconnect();
     try {
       if (typeof chrome !== "undefined" && chrome.runtime &&
           chrome.runtime.sendMessage) {
@@ -88,6 +89,24 @@
       }
     } catch (err) { /* popup closed — not an error */ }
     return status;
+  }
+
+  var reconnecting = false;
+  async function reconnect() {
+    reconnecting = true;
+    try {
+      while (state.lastStatus.phase === 'backend-down' && chrome.runtime.id) {
+        await new Promise(resolve => setTimeout(resolve, 5000));
+        if (state.lastStatus.phase !== 'backend-down') break;
+        const available = await chrome.runtime.sendMessage({type:'pf-check-service'});
+        if (available && state.lastStatus.phase === 'backend-down' && state.videoId && state.settings.enabled) {
+          teardownOverlay();
+          runPipeline(++state.jobSeq);
+          break;
+        }
+      }
+    } catch (_) { /* Extension reloaded. */ }
+    finally { reconnecting = false; }
   }
 
   // ------------------------------------------------------------------ //
@@ -494,6 +513,8 @@
   // bootstrap                                                            //
   // ------------------------------------------------------------------ //
   function init() {
+    const font = new FontFace('Vazirmatn', `url(${chrome.runtime.getURL('fonts/Vazirmatn-Regular.woff2')})`);
+    font.load().then(face => document.fonts.add(face)).catch(() => {});
     var storage = (typeof chrome !== "undefined" && chrome.storage)
       ? chrome.storage.local
       : null;

@@ -104,6 +104,10 @@ chrome.runtime.onInstalled.addListener(function () {
 
 chrome.runtime.onMessage.addListener(function (msg, sender, respond) {
   if (!msg || typeof msg !== "object") { return false; }
+  if (msg.type === 'pf-check-service' && sender.origin === 'https://www.youtube.com') {
+    client().then(c => c.health()).then(h => respond(h.status === 'ok'), () => respond(false));
+    return true;
+  }
 
   // Content-script fetch uses YouTube's origin. Only relay these two fixed
   // localhost operations from our own YouTube content scripts.

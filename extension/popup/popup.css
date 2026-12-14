@@ -1,5 +1,7 @@
 /* PersianFlow popup — compact dark theme. */
 
+@font-face { font-family: Vazirmatn; src: url('../fonts/Vazirmatn-Regular.woff2') format('woff2'); }
+html[lang=fa] body, html[lang=fa] :is(input,button,select) { font-family: Vazirmatn, Tahoma, sans-serif; }
 :root {
   --bg: #0f172a;
   --card: #1c2537;

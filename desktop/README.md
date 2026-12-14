@@ -14,6 +14,7 @@ Run the desktop integration test after an offline build with a short spoken Engl
 
 ```powershell
 .\build\app\runtime\python.exe -E -s -B desktop/tests/smoke.py C:\fixtures\english.wav
+.\.venv\Scripts\python.exe desktop/tests/installer.py
 ```
 
 Updates use the latest stable GitHub release with a numeric version tag. Attach `PersianFlow-Setup.exe` with a GitHub SHA-256 digest to enable the download prompt. Portable users open the release page. Reinstalling the previous version is manual. Unpacked extensions require a manual reload. Store publication, Authenticode signing and browser-specific validation are separate release steps.

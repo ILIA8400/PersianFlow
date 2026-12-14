@@ -27,6 +27,7 @@
     "service_worker": "background/service-worker.js"
   },
   "permissions": ["storage", "tabCapture", "offscreen"],
+  "web_accessible_resources": [{"resources":["fonts/Vazirmatn-Regular.woff2"],"matches":["https://www.youtube.com/*"]}],
   "host_permissions": [
     "http://127.0.0.1/*",
     "http://localhost/*",
