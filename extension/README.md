@@ -3,8 +3,10 @@
 Manifest V3 Chrome extension that overlays locally machine-translated
 Persian subtitles on English YouTube videos — from the video's captions
 (Phase 4) or directly from its audio when captions are missing (Phase 5
-audio mode). All traffic goes to `http://127.0.0.1:8000` (the local
-FastAPI backend) — nothing leaves the machine.
+audio mode). The extension reads the YouTube page/caption track and sends
+captured caption or audio content to the local FastAPI backend at
+`http://127.0.0.1:8000`; it does not use a cloud translation or
+transcription service.
 
 ## Install (developer mode)
 
@@ -128,9 +130,12 @@ end-to-end.
 | `https://www.youtube.com/*` | content script; fetch caption track (same-origin) |
 | `http://127.0.0.1/*`, `http://localhost/*` | talk to the local backend |
 
-No tabs, history, downloads, or remote hosts — the backend's CORS only
-accepts extension and localhost origins anyway. Audio is transcribed by
-your own local backend only.
+The extension does not request the tabs, history, or downloads permissions. It
+does contact YouTube to retrieve the watch page and timedtext captions
+(strategy A); the video itself is also streamed by YouTube. Captured subtitle
+and audio content is sent to the local backend only, where translation and
+transcription run. The backend's CORS policy accepts Chrome-extension and
+localhost origins.
 
 ## Troubleshooting
 

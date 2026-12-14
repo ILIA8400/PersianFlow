@@ -9,7 +9,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from ..engines.base import TranslationEngine, normalize_text
-from .cache import TranslationCache
+from .cache import TranslationCache, engine_cache_namespace
 from .grouping import CueGroup, build_groups, cue_text
 from .models import SubtitleCue
 from .splitter import split_translation
@@ -22,6 +22,7 @@ class SubtitleTranslationService:
                  cache: TranslationCache | None = None) -> None:
         self.engine = engine
         self.cache = cache
+        self.cache_namespace = engine_cache_namespace(engine)
         self.cache_hits = 0
 
     # ---------------------------------------------------------------- #
@@ -38,14 +39,16 @@ class SubtitleTranslationService:
         clean = normalize_text(text)
         if not clean:
             return ""
-        cached = (self.cache.get(clean, source_language, target_language)
+        cached = (self.cache.get(clean, source_language, target_language,
+                                 self.cache_namespace)
                   if self.cache is not None else None)
         if cached is not None:
             self.cache_hits += 1
             return cached
         out = self.engine.translate(clean, source_language, target_language)
         if self.cache is not None:
-            self.cache.put(clean, source_language, target_language, out)
+            self.cache.put(clean, source_language, target_language, out,
+                           self.cache_namespace)
         return out
 
     def assemble(self, cues: list[SubtitleCue], groups: list[CueGroup],

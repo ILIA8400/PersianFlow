@@ -114,9 +114,9 @@ Manifest: `tabCapture` + `offscreen` permissions added; version 0.5.0;
 
 ## 5. Phase 6 — persistent translation cache
 
-- `SqliteTranslationCache`: one row per (source, target, normalized text)
-  key — the same key the Phase 2 LRU uses; WAL journaling; LRU eviction at
-  `cache.max_entries` (default 65536 rows).
+- `SqliteTranslationCache`: one row per engine/configuration namespace,
+  source/target language pair, and normalized text; WAL journaling; LRU
+  eviction at `cache.max_entries` (default 65536 rows).
 - `CacheStack` composes memory-in-front (fast hits, promotion on SQLite
   hit) and drops into `app.state.service_cache` — zero route changes.
 - Opt-in (`cache.enabled` default **false**, so default behavior is
@@ -147,9 +147,9 @@ bounded queues keep the overlay responsive regardless.
 
 ## 7. Verification summary
 
-- **210 backend tests** (was 156): +24 ASR unit, +15 ASR server API/WS
-  (including the backpressure integration test), +12 SQLite cache, +3 CLI
-  `--transcribe`, and the removed 501 stub test.
+- **213 backend test cases**: the previous 210-test suite plus three
+  regression cases ensuring cache results are isolated by engine/configuration
+  in both the subtitle service and REST API, including SQLite persistence.
 - **111 extension tests** (was 79): +9 capturer, +12 relay, +11 cue box.
 - **Browser-simulation harness** (4 scenarios, no browser needed): 9
   content scripts boot cleanly in a browser-like sandbox (the original

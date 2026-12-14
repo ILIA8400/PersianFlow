@@ -1,19 +1,13 @@
 """SQLite-backed persistent translation cache (Phase 6).
 
-The schema is one row per (source, target, normalized text) key — the exact
-key the in-memory LRU uses — storing the translation and a ``last_used``
-counter for least-recently-used eviction. WAL journaling keeps readers and
-the single writer from blocking each other; every operation is short and
-runs in a per-call connection so threads never share sqlite handles.
+Each row is keyed by engine/config namespace, source, target, and normalized
+text. The namespace prevents cross-engine collisions and fingerprints prompt
+templates. WAL journaling keeps readers and the single writer from blocking
+each other; each operation uses a short-lived connection.
 
 ``CacheStack`` composes the in-memory LRU with the SQLite layer:
-
 * ``get``: memory hit first, else SQLite (and promote to memory),
 * ``put``: both layers.
-
-The stack exposes the same ``get(text, src, tgt)`` / ``put(...)`` surface
-the Phase 2 service already uses, so wiring it in is zero-diff business
-logic.
 """
 from __future__ import annotations
 
@@ -59,15 +53,17 @@ class SqliteTranslationCache:
         return conn
 
     @staticmethod
-    def _key(text: str, src: str, tgt: str) -> str:
+    def _key(text: str, src: str, tgt: str, namespace: str = "") -> str:
         import hashlib
         h = hashlib.sha1()
-        h.update(f"{src}->{tgt}|{normalize_text(text)}".encode("utf-8"))
+        scope = f"{namespace}|" if namespace else ""
+        h.update(f"{scope}{src}->{tgt}|{normalize_text(text)}".encode("utf-8"))
         return h.hexdigest()
 
-    def get(self, text: str, src: str, tgt: str) -> Optional[str]:
+    def get(self, text: str, src: str, tgt: str,
+            namespace: str = "") -> Optional[str]:
         """Return the cached translation or None (miss)."""
-        key = self._key(text, src, tgt)
+        key = self._key(text, src, tgt, namespace)
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT translation FROM translations WHERE key_hash = ?",
@@ -84,8 +80,9 @@ class SqliteTranslationCache:
             pass  # LRU bookkeeping is best-effort; reads never fail on it
         return row[0]
 
-    def put(self, text: str, src: str, tgt: str, translation: str) -> None:
-        key = self._key(text, src, tgt)
+    def put(self, text: str, src: str, tgt: str, translation: str,
+            namespace: str = "") -> None:
+        key = self._key(text, src, tgt, namespace)
         normalized = normalize_text(text)
         if not normalized:
             return
@@ -128,22 +125,24 @@ class CacheStack:
         self.memory = memory
         self.persistent = persistent
 
-    def get(self, text: str, src: str, tgt: str) -> Optional[str]:
-        hit = self.memory.get(text, src, tgt)
+    def get(self, text: str, src: str, tgt: str,
+            namespace: str = "") -> Optional[str]:
+        hit = self.memory.get(text, src, tgt, namespace)
         if hit is not None:
             return hit
         if self.persistent is None:
             return None
-        stored = self.persistent.get(text, src, tgt)
+        stored = self.persistent.get(text, src, tgt, namespace)
         if stored is not None:
             # Promote: repeated hits will be answered from memory next time.
-            self.memory.put(text, src, tgt, stored)
+            self.memory.put(text, src, tgt, stored, namespace)
         return stored
 
-    def put(self, text: str, src: str, tgt: str, translation: str) -> None:
-        self.memory.put(text, src, tgt, translation)
+    def put(self, text: str, src: str, tgt: str, translation: str,
+            namespace: str = "") -> None:
+        self.memory.put(text, src, tgt, translation, namespace)
         if self.persistent is not None:
-            self.persistent.put(text, src, tgt, translation)
+            self.persistent.put(text, src, tgt, translation, namespace)
 
     def __len__(self) -> int:
         return len(self.memory)

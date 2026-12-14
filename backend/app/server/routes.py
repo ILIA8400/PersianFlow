@@ -28,6 +28,7 @@ from ..asr.stream import AsrStreamSession, BoundedQueue
 from ..core.config import AppConfig
 from ..subtitles import (SubtitleParseError, SubtitleTranslationService,
                          detect_format, parse, write)
+from ..subtitles.cache import engine_cache_namespace
 from .registry import maybe_unload
 from .sessions import SessionStore
 
@@ -141,14 +142,17 @@ async def translate_text(request: Request):
     cache_key_text = " ".join(text.split())
 
     t0 = time.perf_counter()
-    cached = (state.service_cache.get(cache_key_text, src, tgt)
+    cache_namespace = engine_cache_namespace(engine)
+    cached = (state.service_cache.get(cache_key_text, src, tgt,
+                                       cache_namespace)
               if state.service_cache is not None else None)
     if cached is not None:
         out, was_cached = cached, True
     else:
         out = await asyncio.to_thread(engine.translate, text, src, tgt)
         if state.service_cache is not None:
-            state.service_cache.put(cache_key_text, src, tgt, out)
+            state.service_cache.put(cache_key_text, src, tgt, out,
+                                     cache_namespace)
         was_cached = False
     return {"translation": out, "engine": engine.name,
             "cached": was_cached,

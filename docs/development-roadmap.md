@@ -42,8 +42,7 @@ text into Persian (`backend/app/cli.py`), plus
   (`splitter.py` boundary repair) — every timestamp and index is preserved exactly
 - Contextual grouping: short consecutive cues are merged into one request so the
   engine sees a fuller sentence; groups flush at sentence boundaries
-- Translation cache (in-memory LRU, 8192 entries, keyed on source/target languages
-  and normalized text) so duplicate lines are translated once per file
+- Translation cache (in-memory LRU, 8192 entries) with keys scoped by engine/configuration, source/target languages, and normalized text so results from different models/prompts are not mixed
 - Export translated SRT/VTT files; `--subtitles` CLI mode
 
 **Acceptance criteria — result**
@@ -85,7 +84,7 @@ splitter, cache, service), `--subtitles` CLI mode, and
 |---|---|
 | All endpoints contract-tested, including error paths | Done — invalid JSON, empty text, unknown engine (400), oversized upload (413), unparseable subtitles (422), unknown session (404) all covered |
 | Engine can be switched and loaded through the API | Done — per-request `engine` field; lazy registry + `/api/models` load state |
-| Backend never binds beyond 127.0.0.1 | Done — `run_server.py` defaults to 127.0.0.1; CORS regex blocks non-extension origins |
+| Backend stays local by default | Done — `run_server.py` defaults to 127.0.0.1; `--host` can override it, so users should keep the default for local-only use |
 
 **Deliverable:** `backend/app/server/` (main, registry, routes, sessions),
 `backend/scripts/run_server.py`, and [docs/phases-2-3.md](phases-2-3.md).
@@ -123,8 +122,8 @@ splitter, cache, service), `--subtitles` CLI mode, and
   (DOM caption observer, one translation per unique line); the popup makes
   the active strategy visible.
 
-**Deliverable:** `extension/` (manifest, 8 content modules, popup,
-  service worker, 79 Node unit tests) and [docs/phase-4.md](phase-4.md).
+**Deliverable:** `extension/` (manifest, content modules, popup,
+  service worker; the current extension suite contains 111 Node tests) and [docs/phase-4.md](phase-4.md).
 
 ## Phase 5 — Audio mode (COMPLETE)
 
@@ -172,7 +171,7 @@ CLI `--transcribe`, `extension/background/audio-capturer.js`,
 | Criterion | Status |
 |---|---|
 | Documented benchmark numbers for both engines on target hardware | Done for Phase 1 (see [model-benchmarks.md](model-benchmarks.md)); Phase 6 adds cache/pipeline micro-benchmarks (`scripts/benchmark_cache.py`) and keeps the one-command rerun for the target machine |
-| No regression in the test suite; all documentation updated | Done — 210 backend + 111 extension tests pass (was 156 + 79); README, roadmap, extension README, and the new phase report all updated |
+| No regression in the test suite; all documentation updated | Done — 213 backend + 111 extension test cases are present after adding engine-cache isolation regression coverage; README, roadmap, extension README, and phase report are aligned |
 
 **What landed**
 
