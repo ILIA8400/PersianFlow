@@ -2,7 +2,10 @@
   "manifest_version": 3,
   "name": "PersianFlow — Persian Subtitles for YouTube",
   "short_name": "PersianFlow",
-  "version": "0.5.0",
+  "version": "0.7.0",
+  "commands": {
+    "toggle-persian": {"suggested_key":{"default":"Alt+Shift+P"},"description":"Toggle Persian subtitles"}
+  },
   "description": "Translate YouTube subtitles into Persian locally or with your own OpenAI or OpenRouter API key.",
   "minimum_chrome_version": "116",
   "author": "PersianFlow",

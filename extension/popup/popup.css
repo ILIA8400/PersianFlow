@@ -12,6 +12,20 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
+summary { cursor:pointer; color:var(--accent); font-weight:600; }
+details[open] summary { margin-bottom:10px; }
+#sample { padding:10px; border-radius:8px; text-align:center; overflow-wrap:anywhere; }
+#library select, #search { width:100%; margin:4px 0; }
+#lines { max-height:190px; overflow:auto; }
+#lines button { display:block; text-align:start; background:none; color:inherit; padding:7px 0; border:0; cursor:pointer; }
+#lines button:hover, footer a { color:var(--accent); }
+#delay, #search { color:inherit; background:var(--bg); padding:6px; border:1px solid var(--border); border-radius:6px; }
+#delay { width:94px; direction:ltr; }
+html[dir=rtl] .card h2 { letter-spacing:normal; }
+html[dir=rtl] .row .value { text-align:left; }
+html[dir=rtl] .dot { margin:0 0 0 5px; }
+#language.button { width:auto; margin:0; }
 
 body {
   width: 340px;

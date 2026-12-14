@@ -71,7 +71,7 @@
 
   SyncController.prototype._evaluate = function () {
     if (!this._running) { return; }
-    var timeMs = Math.round((this._video.currentTime || 0) * 1000);
+    var timeMs = Math.round((this._video.currentTime || 0) * 1000) - (this.delayMs || 0);
     var cue = selectActiveCue(this._cues, timeMs);
     if (cue !== this._active) {
       this._active = cue;

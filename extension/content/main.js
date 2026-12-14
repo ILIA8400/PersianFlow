@@ -133,6 +133,7 @@
   // teardown                                                             //
   // ------------------------------------------------------------------ //
   function teardownOverlay() {
+    transcript = [];
     if (controller) { controller.abort(); controller = null; }
     document.removeEventListener("fullscreenchange", onGeometryChange);
     window.removeEventListener("resize", onGeometryChange);
@@ -173,6 +174,7 @@
       state.sync = new PF.sync.SyncController(video, {
         onActiveChange: onActiveCueChange
       });
+      state.sync.delayMs = state.settings.delayMs;
     }
   }
 
@@ -192,6 +194,15 @@
     });
   }
 
+  var transcript = [];
+  function saveTranscript(cues) {
+    transcript = cues;
+    if (state.settings.history && cues.length && state.videoId) {
+      chrome.runtime.sendMessage({type: 'pf-history', id: state.videoId, title: document.title,
+        cues: cues.map(({start_ms, end_ms, text}) => ({start_ms, end_ms, text}))}).catch(() => {});
+    }
+  }
+
   function adoptTranslatedCues(sourceCues, wireCues, meta) {
     var sourceTextByIdx = new Map();
     sourceCues.forEach(function (cue) {
@@ -202,6 +213,7 @@
       cue.sourceText = sourceTextByIdx.get(cue.index) || "";
     });
     var displayCues = PF.store.normalizeCueList(merged);
+    saveTranscript(displayCues);
     // Keep sourceText on the surviving (reindexed) cues.
     state.sync.setCues(displayCues);
     state.sync.start();
@@ -313,13 +325,13 @@
     postStatus({ phase: "translating", strategy: "timedtext",
       counts: { source: sourceCues.length, translated: 0 },
       progress: { done: 0, total: 0 } });
-    state.overlay.setPill("Translating subtitles…");
+    state.overlay.setPill(state.settings.english ? 'Translating subtitles…' : 'در حال ترجمه…');
     return streamCues(sourceCues, {
       signal: controller.signal,
       engine: engineName(),
       onProgress: function (done, total) {
         if (seq !== state.jobSeq) { return; }
-        state.overlay.setPill("Translating subtitles · " + done + "/" + total);
+        state.overlay.setPill((state.settings.english ? 'Translating · ' : 'ترجمه · ') + done + '/' + total);
         postStatus({ progress: { done: done, total: total },
           counts: { source: sourceCues.length, translated: done } });
       }
@@ -337,11 +349,11 @@
     }, function (err) {
       if (seq !== state.jobSeq) { return true; }
       if (err && err.kind === "down") {
-        state.overlay.setPill("Local server unreachable — see popup");
+        state.overlay.setPill(state.settings.english ? 'Open PersianFlow' : 'برنامه پرشین‌فلو را باز کنید');
         postStatus({ phase: "backend-down",
           error: String(err.message || err) });
       } else {
-        state.overlay.setPill("Translation failed — see popup");
+        state.overlay.setPill(state.settings.english ? 'Translation failed — see popup' : 'خطای ترجمه، افزونه را بررسی کنید');
         postStatus({ phase: "error", error: String(err.message || err) });
       }
       return true; // do not fall through to strategy B on backend errors
@@ -358,7 +370,7 @@
     var index = new PF.store.TranslationIndex();
     var busy = false;
     var visibleText = "";
-    state.overlay.setPill("Live caption capture — enable CC to see originals");
+    state.overlay.setPill(state.settings.english ? 'Enable CC or use audio mode' : 'زیرنویس CC یا حالت صوتی را روشن کنید');
     postStatus({ phase: "live-capture", strategy: "live-dom",
       progress: null, error: null });
     function display(text) {
@@ -383,7 +395,7 @@
         }
       }).catch(function (err) {
         if (seq !== state.jobSeq) { return; }
-        state.overlay.setPill("Translation failed — see popup");
+        state.overlay.setPill(state.settings.english ? 'Translation failed — see popup' : 'خطای ترجمه، افزونه را بررسی کنید');
         postStatus({ phase: err.kind === "down" ? "backend-down" : "error", error: String(err.message || err) });
       }).finally(function () {
         busy = false;
@@ -429,6 +441,8 @@
   function applySettings(next) {
     var previous = state.settings;
     state.settings = next;
+    if (state.sync) { state.sync.delayMs = next.delayMs; }
+    if (next.history && !previous.history) { saveTranscript(transcript); }
     if (state.overlay) { state.overlay.applySettings(next); }
     if (audioCueBox) { audioCueBox._settings = next; }
     if (state.videoId && previous && (previous.enabled !== next.enabled || previous.engine !== next.engine)) {
@@ -445,6 +459,16 @@
     if (typeof chrome === "undefined" || !chrome.runtime) { return; }
     chrome.runtime.onMessage.addListener(function (msg, sender, respond) {
       if (!msg || typeof msg !== "object") { return false; }
+      if (msg.type === 'pf-transcript') {
+        respond({id: state.videoId, title: document.title, cues: transcript});
+        return false;
+      }
+      if (msg.type === 'pf-seek' && msg.id === state.videoId && Number.isFinite(msg.ms)) {
+        const video = document.querySelector('video');
+        if (video) video.currentTime = msg.ms / 1000;
+        respond({ok: !!video});
+        return false;
+      }
       if (msg.type === "pf-get-status") {
         respond(state.lastStatus);
         return false;
@@ -501,7 +525,27 @@
     }
 
     document.addEventListener("yt-navigate-finish", onNavigation);
-    setInterval(onNavigation, 800); // SPA fallback if the event is renamed
+    setInterval(function () {
+      onNavigation();
+      if (!state.settings || !state.videoId || !chrome.runtime.id) return;
+      const controls = document.querySelector('#movie_player .ytp-right-controls');
+      if (!controls) return;
+      let button = controls.querySelector('.pf-player-toggle');
+      if (!button) {
+        button = document.createElement('button');
+        button.className = 'ytp-button pf-player-toggle';
+        button.textContent = 'فا';
+        button.style.cssText = 'font: bold 19px Tahoma;vertical-align:top;min-width:36px';
+        button.addEventListener('click', e => {
+          e.stopPropagation();
+          if (e.isTrusted) chrome.storage.sync.set({enabled: !state.settings.enabled});
+        });
+        controls.prepend(button);
+      }
+      button.title = state.settings.english ? 'Persian subtitles · Alt+Shift+P' : 'زیرنویس فارسی · Alt+Shift+P';
+      button.setAttribute('aria-pressed', String(state.settings.enabled));
+      button.style.color = state.settings.enabled ? '#55e6cc' : 'white';
+    }, 800);
   }
 
   /** In-memory chrome.storage stand-in for environments without chrome. */

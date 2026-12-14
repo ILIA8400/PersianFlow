@@ -17,6 +17,38 @@
   "use strict";
 
   var BASE_URL = "http://127.0.0.1:8000";
+  var english = false;
+  function t(fa, en) { return english ? en : fa; }
+  function localize() {
+    if (english) { $('language').textContent = 'فارسی'; return; }
+    document.documentElement.lang = 'fa';
+    document.documentElement.dir = 'rtl';
+    const labels = {
+      'Persian subtitles for YouTube':'زیرنویس فارسی یوتیوب', Status:'وضعیت', Backend:'برنامه', Engine:'موتور ترجمه', Page:'ویدیو',
+      'Transcript and history':'متن، دانلود و تاریخچه', Copy:'کپی', 'Clear history':'پاک کردن تاریخچه',
+      'Save video history locally':'ذخیره تاریخچه روی این دستگاه', 'Audio mode':'ترجمه از صدا', '— no captions needed':'بدون نیاز به زیرنویس',
+      'Capture tab audio and transcribe it locally (faster-whisper), then show Persian live.':'صدای همین تب روی دستگاه شما به متن تبدیل می‌شود و ترجمه فارسی نمایش داده می‌شود.',
+      Audio:'صدا', Off:'خاموش', Translation:'ترجمه', 'Server default':'خودکار', 'Cloud API':'ترجمه ابری',
+      'Ollama (TranslateGemma 4B)':'کیفیت بالا · Ollama', 'NLLB-600M (INT8, fast)':'سریع و سبک · NLLB',
+      Provider:'سرویس', 'Chat model ID':'شناسه مدل', 'API key · stored on this computer':'کلید API · ذخیره روی این رایانه',
+      'Test sends “Hello!”. Save & use sends subtitles and transcripts to the selected provider. Charges may apply.':'آزمون، پیام Hello! را ارسال می‌کند. با ذخیره و فعال‌سازی، متن زیرنویس و گفتار به سرویس انتخابی ارسال می‌شود و ممکن است هزینه داشته باشد.',
+      Test:'آزمون', 'Save & use':'ذخیره و فعال‌سازی', 'Delete key':'حذف کلید', Overlay:'نمایش', 'Persian only':'فقط فارسی',
+      'English + Persian':'دوزبانه', 'Re-translate this video':'ترجمه دوباره ویدیو', Appearance:'ظاهر و زمان‌بندی',
+      'Delay (ms)':'تأخیر (میلی‌ثانیه)', Font:'قلم', 'System UI':'پیش‌فرض سیستم', 'Vazirmatn (if installed)':'وزیرمتن (در صورت نصب)',
+      'Font size':'اندازه قلم', 'Distance from edge':'فاصله از لبه', 'Background opacity':'تیرگی زمینه', Anchor:'موقعیت',
+      'Bottom (above the control bar)':'پایین', Top:'بالا', Text:'متن', Background:'زمینه', 'Reset settings':'بازنشانی تنظیمات',
+      'Open PersianFlow':'اجرای برنامه', 'Preview mode — running outside Chrome with sample data.':'پیش‌نمایش با اطلاعات نمونه'
+    };
+    const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (nodes.nextNode()) {
+      const key = nodes.currentNode.nodeValue.trim().replace(/\s+/g,' ');
+      if (Object.hasOwn(labels,key)) nodes.currentNode.nodeValue = labels[key] + ' ';
+    }
+    Object.assign(PHASE_TEXT, {starting:'شروع…', 'not-watch-page':'ویدیویی باز نیست', disabled:'غیرفعال', locating:'در جست‌وجوی پخش‌کننده',
+      capturing:'خواندن زیرنویس', translating:'در حال ترجمه', 'live-capture':'نمایش زنده، CC را روشن کنید', ready:'آماده',
+      'backend-down':'برنامه را باز کنید', error:'خطا در ترجمه', 'audio-running':'تشخیص گفتار', 'audio-error':'خطای تشخیص گفتار',
+      'audio-connecting':'اتصال صدا', 'audio-starting':'شروع ضبط', 'audio-stopped':'توقف ضبط', 'audio-backpressure':'پردازش صدا با تأخیر'});
+  }
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -182,20 +214,20 @@
     var text = $("backend-text");
     if (!info || !info.up) {
       dot.className = "dot down";
-      text.textContent = "Offline — run: python scripts\\run_server.py";
+      text.textContent = t('برنامه را اجرا کنید', 'Open PersianFlow');
       return;
     }
     dot.className = "dot up";
     var health = info.data.health || {};
-    text.textContent = "Online · default engine: " +
+    text.textContent = t('متصل · ', 'Online · ') +
       (health.default_engine || "?");
 
     var models = info.data.models;
     if (models && Array.isArray(models.engines)) {
-      var parts = models.engines.map(function (engine) {
-        return engine.name + (engine.loaded ? " (loaded)" : "");
+      var parts = models.engines.filter(e => e.loaded && e.name !== 'mock').map(function (engine) {
+        return engine.name;
       });
-      $("engine-text").textContent = parts.join(", ");
+      $("engine-text").textContent = parts.join(', ') || t('بارگذاری هنگام نیاز','On demand');
     }
   }
 
@@ -203,18 +235,18 @@
     state.tabStatus = tabStatus;
     var page = $("page-text");
     if (!tabStatus) {
-      page.textContent = "No content script response";
+      page.textContent = t('یک ویدیو باز یا صفحه را تازه کنید', 'Open a video or reload YouTube');
       return;
     }
     var phase = tabStatus.phase || "starting";
     page.textContent = PHASE_TEXT[phase] || phase;
     if (tabStatus.counts && tabStatus.counts.source) {
-      page.textContent += " · " + tabStatus.counts.source + " cues" +
+      page.textContent += " · " + tabStatus.counts.source + t(' بخش',' cues') +
         (tabStatus.counts.translated
-          ? " · " + tabStatus.counts.translated + " translated" : "");
+          ? " · " + tabStatus.counts.translated + t(' ترجمه',' translated') : "");
     }
     if (phase === "ready" && tabStatus.cached) {
-      page.textContent += " (cached session)";
+      page.textContent += t(' (ذخیره‌شده)',' (cached session)');
     }
 
     var progressWrap = $("progress-wrap");
@@ -239,6 +271,10 @@
 
   function renderSettings(settings) {
     state.settings = settings;
+    $('delay').value = settings.delayMs;
+    $('history').checked = settings.history;
+    Object.assign($('sample').style, {fontSize: settings.fontSize+'px', color:settings.textColor,
+      fontFamily:settingsMod.FONT_PRESETS[settings.fontPreset], backgroundColor:settings.bgColor+Math.round(settings.bgOpacity*255).toString(16).padStart(2,'0')});
     $("enabled").checked = settings.enabled;
     if (!$("cloud").hidden || (typeof settings.engine === "string" && settings.engine.startsWith("api:"))) {
       $("engine-select").value = "api";
@@ -275,7 +311,7 @@
     if (box) { box.checked = !!active; }
     if (!text) { return; }
     if (!active) {
-      text.textContent = "Off";
+      text.textContent = t('خاموش','Off');
       return;
     }
     var labels = {
@@ -285,7 +321,7 @@
       error: "On — error, see status",
       stopped: "Stopping…"
     };
-    text.textContent = labels[phase] || "On";
+    text.textContent = t(PHASE_TEXT['audio-'+phase] || 'روشن', labels[phase] || 'On');
   }
 
   function refreshAudioState() {
@@ -385,6 +421,14 @@
   }
 
   function wireControls() {
+    $('history').onchange = e => save({history:e.target.checked});
+    $('delay').onchange = e => save({delayMs:Number(e.target.value)});
+    $('reset').onclick = () => { $('cloud').hidden = true; save({...settingsMod.DEFAULTS, english}); };
+    $('language').onclick = async () => {
+      if (env.preview) localStorage.setItem('english',String(!english));
+      else await env.storage.set({english: !english});
+      location.reload();
+    };
     $("enabled").addEventListener("change", function (event) {
       save({ enabled: event.target.checked });
     });
@@ -427,7 +471,7 @@
     });
   }
 
-  function init() {
+  async function init() {
     if (settingsMod === null) {
       document.body.textContent = "Settings module failed to load.";
       return;
@@ -435,6 +479,10 @@
     var hasChrome = typeof chrome !== "undefined" && chrome.storage &&
       chrome.storage.sync;
     env = hasChrome ? createChromeEnvironment() : createPreviewEnvironment();
+    english = hasChrome ? !!(await env.storage.get('english')).english : localStorage.getItem('english') === 'true';
+    localize();
+    wireLibrary(env, t);
+    if (hasChrome) { BASE_URL = await discoverPersianFlow(); }
     if (env.preview) { $("preview-banner").hidden = false; }
 
     var store = {
@@ -485,7 +533,8 @@
       refreshTab();
       wireAudioToggle();
       refreshAudioState();
-      setInterval(function () {
+      setInterval(async function () {
+        if (hasChrome) { BASE_URL = await discoverPersianFlow(); }
         refreshBackend(env);
         refreshTab();
         refreshAudioState();

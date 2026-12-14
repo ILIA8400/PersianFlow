@@ -1,5 +1,7 @@
 # PersianFlow
 
+**[راهنمای فارسی نصب و استفاده در ویندوز](docs/windows.fa.md)** · [Build the Windows desktop packages](desktop/README.md)
+
 **English → Persian YouTube subtitles with local models or your own API key.**
 
 Local translation is the default. Cloud API mode works without local model weights and sends subtitle text to OpenAI or OpenRouter. Provider charges may apply.

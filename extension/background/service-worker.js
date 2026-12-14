@@ -16,7 +16,16 @@
 importScripts("../content/settings.js");
 importScripts("audio-relay.js");
 importScripts("../content/vtt.js", "../content/backend-client.js");
-var backend = new self.PersianFlow.backend.BackendClient();
+importScripts('../content/discovery.js');
+async function client() {
+  return new self.PersianFlow.backend.BackendClient({baseUrl: await discoverPersianFlow()});
+}
+chrome.commands.onCommand.addListener(async function (command) {
+  if (command === 'toggle-persian') {
+    const settings = await chrome.storage.sync.get({enabled: true});
+    await chrome.storage.sync.set({enabled: !settings.enabled});
+  }
+});
 
 chrome.runtime.onConnect.addListener(function (port) {
   if (port.name !== "pf-subtitles" || !port.sender.tab ||
@@ -28,11 +37,11 @@ chrome.runtime.onConnect.addListener(function (port) {
   }
   port.onMessage.addListener(function start(message) {
     port.onMessage.removeListener(start);
-    backend.translateCuesProgressive(message.cues, {
+    client().then(backend => backend.translateCuesProgressive(message.cues, {
       signal: controller.signal,
       engine: message.engine,
       onProgress: function (done, total) { send({done: done, total: total}); }
-    }).then(function (result) { send({result: result}); }, function (err) {
+    })).then(function (result) { send({result: result}); }, function (err) {
       send({error: err.message, kind: err.kind});
     });
   });
@@ -44,6 +53,19 @@ var BADGE = {
   error: { text: "!", color: "#dc2626" },
   ready: { text: "", color: "#16a34a" }
 };
+
+let historyWrite = Promise.resolve();
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (msg?.type !== 'pf-history' || sender.origin !== 'https://www.youtube.com' ||
+      !/^[\w-]{11}$/.test(msg.id) || !Array.isArray(msg.cues)) return;
+  historyWrite = historyWrite.then(async () => {
+    if (!(await chrome.storage.sync.get('history')).history) return;
+    const {pfHistory = []} = await chrome.storage.local.get('pfHistory');
+    const records = [{id:msg.id, title:msg.title, cues:msg.cues}, ...pfHistory.filter(r => r.id !== msg.id)].slice(0, 30);
+    while (records.length && new Blob([JSON.stringify(records)]).size > 6000000) records.pop();
+    if (records.length) await chrome.storage.local.set({pfHistory: records});
+  }).catch(() => {});
+});
 
 var audioRelay = null;
 try {
@@ -89,9 +111,9 @@ chrome.runtime.onMessage.addListener(function (msg, sender, respond) {
     if (!sender.tab || sender.origin !== "https://www.youtube.com") { return false; }
     var job;
     if (msg.type === "pf-session" && /^[a-f0-9]{12}$/.test(msg.id)) {
-      job = backend.fetchSessionCues(msg.id);
+      job = client().then(backend => backend.fetchSessionCues(msg.id));
     } else if (msg.type === "pf-live-translate" && typeof msg.text === "string" && msg.text.length <= 5000) {
-      job = backend.translateLiveCaption(msg.text, {engine: msg.engine});
+      job = client().then(backend => backend.translateLiveCaption(msg.text, {engine: msg.engine}));
     } else {
       respond({error: "Invalid caption request"});
       return false;
@@ -105,7 +127,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, respond) {
   // Audio mode (Phase 5): toggle / cues / status routed by the relay.
   if (audioRelay && (msg.type || "").indexOf("pf-audio-") === 0) {
     if (msg.type === "pf-audio-toggle" && msg.tabId) {
-      audioReady.then(function () { return audioRelay.toggle(msg.tabId, msg.opts); })
+      audioReady.then(async function () { return audioRelay.toggle(msg.tabId, {...msg.opts, baseUrl: await discoverPersianFlow()}); })
         .then(function (active) { respond({active: active}); },
           function (err) { respond({error: err.message}); });
       return true;

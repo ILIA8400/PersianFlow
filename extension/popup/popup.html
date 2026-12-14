@@ -57,6 +57,18 @@
     <div class="error" id="error-text" hidden></div>
   </section>
 
+  <details class="card" id="library">
+    <summary>Transcript and history</summary>
+    <select id="videos" aria-label="Video"></select>
+    <input id="search" type="search" placeholder="جست‌وجو / Search">
+    <div id="lines"></div>
+    <div class="cloud-actions">
+      <button class="button" id="copy">Copy</button>
+      <button class="button" id="export">SRT</button>
+      <button class="button" id="clear">Clear history</button>
+    </div>
+    <label><input id="history" type="checkbox"> Save video history locally</label>
+  </details>
   <section class="card" aria-label="Audio mode">
     <h2>Audio mode <span class="mini">— no captions needed</span></h2>
     <p class="audio-description">Capture tab audio and transcribe it locally
@@ -82,7 +94,7 @@
         <option value="api">Cloud API</option>
         <option value="ollama">Ollama (TranslateGemma 4B)</option>
         <option value="nllb">NLLB-600M (INT8, fast)</option>
-        <option value="mock">Mock (offline demo)</option>
+        <option value="mock" hidden>Mock (offline demo)</option>
       </select>
     </div>
     <div id="cloud" hidden>
@@ -119,8 +131,13 @@
     </button>
   </section>
 
-  <section class="card" aria-label="Appearance">
-    <h2>Appearance</h2>
+  <details class="card" aria-label="Appearance">
+    <summary>Appearance</summary>
+    <div id="sample">نمونه زیرنویس</div>
+    <div class="field">
+      <label for="delay">Delay (ms)</label>
+      <input type="number" id="delay" min="-10000" max="10000" step="100">
+    </div>
     <div class="field">
       <label for="font-preset">Font</label>
       <select id="font-preset">
@@ -159,14 +176,18 @@
         <input type="color" id="bg-color">
       </div>
     </div>
-  </section>
+    <button class="button" id="reset">Reset settings</button>
+  </details>
 
   <footer>
-    <span>Local server: <a href="http://127.0.0.1:8000/api/docs" target="_blank">127.0.0.1:8000</a></span>
-    <span class="mini">Cloud API is optional</span>
+    <a href="persianflow://open" target="_blank">Open PersianFlow</a>
+    <button id="language" class="button">English</button>
   </footer>
 
   <script src="../content/settings.js"></script>
+  <script src="../content/discovery.js"></script>
+  <script src="../content/vtt.js"></script>
+  <script src="library.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

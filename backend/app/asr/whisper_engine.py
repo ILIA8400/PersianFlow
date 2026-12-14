@@ -34,7 +34,7 @@ class FasterWhisperEngine(AsrEngine):
                  cpu_threads: int = 2,
                  language: str = "en",
                  vad_filter: bool = True) -> None:
-        if "." in model_size and not model_size.endswith(".en"):
+        if not Path(model_size).is_absolute() and "." in model_size and not model_size.endswith(".en"):
             raise ValueError(f"model must be a Whisper size (got {model_size!r})")
         self.model = model_size
         self.download_root = download_root
@@ -57,6 +57,8 @@ class FasterWhisperEngine(AsrEngine):
                 "Run: pip install faster-whisper"
             ) from exc
 
+        if Path(self.model).is_absolute() and not (Path(self.model) / 'model.bin').is_file():
+            raise AsrNotAvailableError('Install Whisper from PersianFlow > Models.')
         if self.download_root is not None and not Path(self.download_root).exists():
             Path(self.download_root).mkdir(parents=True, exist_ok=True)
         try:
