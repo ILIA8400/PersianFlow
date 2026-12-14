@@ -66,6 +66,12 @@ h1 { font-size: 16px; margin: 0; font-weight: 600; }
   margin: 0 0 8px; font-size: 12px; text-transform: uppercase;
   letter-spacing: 0.08em; color: var(--muted); font-weight: 600;
 }
+.audio-description {
+  margin: 0 0 6px;
+  color: var(--muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
 
 .row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
 .row .label { color: var(--muted); flex: none; }
