@@ -60,7 +60,7 @@ def test_nllb_engine_settings():
 def test_nllb_model_override():
     config = AppConfig()
     engine = create_engine("nllb", config, model="models/other-nllb")
-    assert str(engine.model_path) == "models/other-nllb"
+    assert engine.model_path.as_posix() == "models/other-nllb"
 
 
 def test_mock_engine():

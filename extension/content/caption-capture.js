@@ -195,31 +195,29 @@
 
   function createLiveCaptionObserver(playerEl, callbacks) {
     var observer = null;
-    var pending = false;
+    var lastText = null;
 
     function sample() {
-      pending = false;
+      // Rendering the translation mutates the observed player subtree too.
+      var text = readVisibleCaption(playerEl);
+      if (text === lastText) { return; }
+      lastText = text;
       var video = playerEl.querySelector("video");
       var timeMs = video ? Math.round(video.currentTime * 1000) : null;
-      var text = readVisibleCaption(playerEl);
       callbacks.onCaption({ text: text, visible: text.length > 0, timeMs: timeMs });
-    }
-
-    function onMutations() {
-      if (pending) { return; }
-      pending = true;
-      Promise.resolve().then(sample);
     }
 
     return {
       start: function () {
         if (observer) { return; }
-        observer = new MutationObserver(onMutations);
+        lastText = null;
+        observer = new MutationObserver(sample);
         observer.observe(playerEl, {
           childList: true,
           subtree: true,
           characterData: true
         });
+        sample();
       },
       stop: function () {
         if (observer) { observer.disconnect(); observer = null; }

@@ -4,6 +4,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const store = require("../content/cue-store.js");
 
+test("long live streams retain recent translations and evict old ones", () => {
+  const index = new store.TranslationIndex();
+  for (let i = 0; i < 10000; i++) { index.put(String(i), "translation"); }
+  assert.equal(index.size(), 1024);
+  assert.equal(index.has("0"), false);
+  assert.equal(index.has("9999"), true);
+});
+
 test("TranslationIndex stores and reads by normalized text", () => {
   const index = new store.TranslationIndex();
   index.put("  Hello   world ", "سلام دنیا");

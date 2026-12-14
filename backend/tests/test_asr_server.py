@@ -146,6 +146,15 @@ def _send_in_frames(ws, blob: bytes, frame_bytes: int = 4000):
     time.sleep(0.01)
 
 
+def test_low_level_pcm_noise_is_silence(client):
+    with client.websocket_connect('/ws/transcribe') as ws:
+        ws.send_json({'type': 'start', 'asr': 'mock'})
+        assert ws.receive_json()['type'] == 'started'
+        ws.send_bytes(np.full(16000, 10, dtype=np.int16).tobytes())
+        ws.send_json({'type': 'stop'})
+        assert ws.receive_json()['type'] == 'done'
+
+
 def test_ws_transcribe_full_flow(client):
     with client.websocket_connect("/ws/transcribe") as ws:
         ws.send_json({"type": "start", "asr": "mock"})

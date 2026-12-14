@@ -47,7 +47,7 @@
   function BackendClient(options) {
     options = options || {};
     this.baseUrl = options.baseUrl || "http://127.0.0.1:8000";
-    this._fetch = options.fetchLike || (typeof fetch === "function" ? fetch : null);
+    this._fetch = options.fetchLike || (typeof fetch === "function" ? fetch.bind(globalThis) : null);
     this._WebSocket = options.WebSocketLike ||
       (typeof WebSocket === "function" ? WebSocket : null);
     this._openTimeoutMs = options.openTimeoutMs || OPEN_TIMEOUT_MS;
@@ -154,6 +154,8 @@
 
       function cleanup() {
         clearTimeout(openTimer);
+        if (options.signal) { options.signal.removeEventListener("abort", cancel); }
+        socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
         try { socket.close(); }
         catch (err) { /* already closed */ }
       }
@@ -165,6 +167,11 @@
         if (err) { reject(err); } else { resolve(out); }
       }
 
+      function cancel() { finish(BackendError("cancelled", "Video changed")); }
+      if (options.signal) {
+        if (options.signal.aborted) { cancel(); return; }
+        options.signal.addEventListener("abort", cancel, {once: true});
+      }
       socket.onopen = function () {
         clearTimeout(openTimer);
         var payload = {

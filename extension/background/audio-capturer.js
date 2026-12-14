@@ -33,7 +33,8 @@
 
   var SAMPLE_RATE = 16000;       // the pipeline's canonical rate
   var FRAME_SAMPLES = 4096;      // one ScriptProcessor frame (~256 ms)
-  var CONNECT_TIMEOUT_MS = 8000;
+  var CONNECT_TIMEOUT_MS = 30000;
+  var MAX_BUFFER_BYTES = 8 * FRAME_SAMPLES * 2;
 
   /** float32 [-1, 1] -> little-endian int16 PCM ArrayBuffer. */
   function floatToPcm16(samples) {
@@ -79,7 +80,7 @@
   /** Start capture for a tab and wire the transcription socket. */
   Capturer.prototype.start = function (startOpts) {
     var self = this;
-    if (this.running) {
+    if (this.running || this._connecting) {
       return Promise.reject(new Error("capturer already running"));
     }
     var mediaSourceId = (startOpts && startOpts.chromeMediaSourceId) || "";
@@ -96,6 +97,10 @@
     }
 
     var wsUrl = baseUrl.replace(/^http/i, "ws") + "/ws/transcribe";
+    var attempt = this._connecting = {};
+    function ensureCurrent() {
+      if (self._connecting !== attempt) { throw new Error("capture stopped"); }
+    }
     this._emitStatus("connecting");
 
     return Promise.resolve()
@@ -111,19 +116,29 @@
         });
       })
       .then(function (stream) {
+        if (self._connecting !== attempt) {
+          stream.getAudioTracks().forEach(function (track) { track.stop(); });
+          ensureCurrent();
+        }
         self._stream = stream;
         return self._connectSocket(wsUrl, translate, engine, asr);
       })
       .then(function () {
+        ensureCurrent();
         self._audioCtx = new self._AudioContext({ sampleRate: SAMPLE_RATE });
         return self._audioCtx.resume ? self._audioCtx.resume() : null;
       })
       .then(function () {
+        ensureCurrent();
         self._source = self._audioCtx.createMediaStreamSource(self._stream);
+        // tabCapture suppresses the original tab's sound.
+        self._source.connect(self._audioCtx.destination);
         self._node = self._audioCtx.createScriptProcessor
           ? self._audioCtx.createScriptProcessor(FRAME_SAMPLES, 1, 1)
           : self._audioCtx.createJavaScriptNode(FRAME_SAMPLES, 1, 1);
         self._node.onaudioprocess = function (event) {
+          if (!self._ws || self._ws.readyState !== 1 ||
+              self._ws.bufferedAmount > MAX_BUFFER_BYTES - FRAME_SAMPLES * 2) { return; }
           var samples = event.inputBuffer.getChannelData(0);
           var buffer = floatToPcm16(samples);
           if (self._pcmSink) { self._pcmSink(buffer); }
@@ -139,11 +154,12 @@
           if (mute) { mute.gain.value = 0; self._node.connect(mute); }
           if (mute) { mute.connect(self._audioCtx.destination); }
         } catch (err) { /* optional */ }
+        self._connecting = null;
         self.running = true;
         self._emitStatus("running");
       })
       .catch(function (err) {
-        self.stop();
+        if (self._connecting === attempt) { self.stop(); }
         throw err;
       });
   };
@@ -154,10 +170,12 @@
     return new Promise(function (resolve, reject) {
       var ws = new self._WebSocket(wsUrl);
       self._ws = ws;
+      self._rejectConnect = reject;
       self._connectTimer = setTimeout(function () {
         reject(new Error("backend connect timeout"));
       }, CONNECT_TIMEOUT_MS);
       ws.onopen = function () {
+        if (ws !== self._ws) { return; }
         var hello = {
           type: "start",
           sample_rate: SAMPLE_RATE,
@@ -170,6 +188,7 @@
       };
       ws.onerror = function () { /* surfaced via close/failure */ };
       ws.onmessage = function (event) {
+        if (ws !== self._ws) { return; }
         var data = event.data;
         var msg = null;
         try { msg = JSON.parse(String(data)); } catch (err) { return; }
@@ -177,6 +196,7 @@
         if (msg.type === "started") {
           clearTimeout(self._connectTimer);
           self._connectTimer = null;
+          self._rejectConnect = null;
           resolve();
         } else if (msg.type === "segment") {
           if (typeof self.onSegment === "function") {
@@ -186,33 +206,41 @@
           self._emitStatus("backpressure",
             "dropped " + msg.dropped + " frame(s) — audio may lag");
         } else if (msg.type === "done") {
-          self._emitStatus("stopped");
+          self.stop();
         } else if (msg.type === "error") {
-          self._emitStatus("error", String(msg.detail || "backend error"));
+          var detail = String(msg.detail || "backend error");
+          if (self._rejectConnect) { reject(new Error(detail)); return; }
+          self.running = false;
+          self.stop();
+          self._emitStatus("error", detail);
         }
       };
       ws.onclose = function () {
+        if (ws !== self._ws) { return; }
         if (self._connectTimer) {
           clearTimeout(self._connectTimer);
           self._connectTimer = null;
           reject(new Error("cannot reach the local backend"));
           return;
         }
-        if (self.running) {
-          self._emitStatus("error", "backend connection closed");
-          self.running = false;
-        }
+        self.running = false;
+        self.stop();
+        self._emitStatus("error", "backend connection closed");
       };
     });
   };
 
   /** Stop capture, close the socket, release the audio graph. */
   Capturer.prototype.stop = function () {
-    if (this._ws && this._ws.readyState === 1) {
-      try { this._ws.send(JSON.stringify({ type: "stop" })); } catch (e) {}
-      try { this._ws.close(); } catch (e) {}
-    }
+    this._connecting = null;
+    if (this._rejectConnect) { this._rejectConnect(new Error("capture stopped")); }
+    this._rejectConnect = null;
+    var ws = this._ws;
     this._ws = null;
+    if (ws && ws.readyState === 1) {
+      try { ws.send(JSON.stringify({ type: "stop" })); } catch (e) {}
+    }
+    if (ws && ws.readyState < 2) { try { ws.close(); } catch (e) {} }
     if (this._connectTimer) {
       clearTimeout(this._connectTimer);
       this._connectTimer = null;

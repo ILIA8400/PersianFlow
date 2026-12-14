@@ -4,6 +4,17 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const mod = require("../content/backend-client.js");
 
+test("navigation discards an in-progress translation and closes its socket", async () => {
+  FakeWebSocket.instances = [];
+  const ctrl = new AbortController();
+  const client = new mod.BackendClient({WebSocketLike: FakeWebSocket});
+  const result = client.translateCuesProgressive([], {signal: ctrl.signal});
+  await Promise.resolve();
+  ctrl.abort();
+  await assert.rejects(result, {kind: "cancelled"});
+  assert.equal(FakeWebSocket.instances[0].closed, true);
+});
+
 /** Scriptable WebSocket double. */
 class FakeWebSocket {
   constructor(url) {

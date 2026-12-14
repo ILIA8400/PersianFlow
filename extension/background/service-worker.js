@@ -15,6 +15,28 @@
 
 importScripts("../content/settings.js");
 importScripts("audio-relay.js");
+importScripts("../content/vtt.js", "../content/backend-client.js");
+var backend = new self.PersianFlow.backend.BackendClient();
+
+chrome.runtime.onConnect.addListener(function (port) {
+  if (port.name !== "pf-subtitles" || !port.sender.tab ||
+      port.sender.origin !== "https://www.youtube.com") { return; }
+  var controller = new AbortController();
+  port.onDisconnect.addListener(function () { controller.abort(); });
+  function send(message) {
+    if (!controller.signal.aborted) { port.postMessage(message); }
+  }
+  port.onMessage.addListener(function start(message) {
+    port.onMessage.removeListener(start);
+    backend.translateCuesProgressive(message.cues, {
+      signal: controller.signal,
+      engine: message.engine,
+      onProgress: function (done, total) { send({done: done, total: total}); }
+    }).then(function (result) { send({result: result}); }, function (err) {
+      send({error: err.message, kind: err.kind});
+    });
+  });
+});
 
 var BADGE = {
   translating: { text: "…", color: "#2563eb" },
@@ -35,6 +57,14 @@ try {
   });
 } catch (err) { /* audio mode stays unavailable — degrade gracefully */ }
 
+var audioReady = audioRelay ? audioRelay.loadPersisted() : Promise.resolve();
+chrome.tabs.onRemoved.addListener(function (id) {
+  chrome.storage.session.remove("pfTabStatus:" + id);
+  audioReady.then(function () {
+    if (audioRelay && audioRelay.isActive(id)) { audioRelay.stop(id); }
+  });
+});
+
 chrome.runtime.onInstalled.addListener(function () {
   chrome.storage.sync.get(null, function (stored) {
     var defaults = self.PersianFlow.settings.DEFAULTS;
@@ -53,20 +83,45 @@ chrome.runtime.onInstalled.addListener(function () {
 chrome.runtime.onMessage.addListener(function (msg, sender, respond) {
   if (!msg || typeof msg !== "object") { return false; }
 
+  // Content-script fetch uses YouTube's origin. Only relay these two fixed
+  // localhost operations from our own YouTube content scripts.
+  if (msg.type === "pf-live-translate" || msg.type === "pf-session") {
+    if (!sender.tab || sender.origin !== "https://www.youtube.com") { return false; }
+    var job;
+    if (msg.type === "pf-session" && /^[a-f0-9]{12}$/.test(msg.id)) {
+      job = backend.fetchSessionCues(msg.id);
+    } else if (msg.type === "pf-live-translate" && typeof msg.text === "string" && msg.text.length <= 5000) {
+      job = backend.translateText(msg.text, {engine: msg.engine});
+    } else {
+      respond({error: "Invalid caption request"});
+      return false;
+    }
+    job.then(function (data) { respond({data: data}); }, function (err) {
+      respond({error: err.message, kind: err.kind});
+    });
+    return true;
+  }
+
   // Audio mode (Phase 5): toggle / cues / status routed by the relay.
   if (audioRelay && (msg.type || "").indexOf("pf-audio-") === 0) {
-    return audioRelay.handleRuntimeMessage(msg, sender) || false;
+    if (msg.type === "pf-audio-toggle" && msg.tabId) {
+      audioReady.then(function () { return audioRelay.toggle(msg.tabId, msg.opts); })
+        .then(function (active) { respond({active: active}); },
+          function (err) { respond({error: err.message}); });
+      return true;
+    }
+    audioReady.then(function () { audioRelay.handleRuntimeMessage(msg, sender); });
+    return false;
   }
 
   if (msg.type === "pf-status" && sender.tab) {
     var payload = msg.payload || {};
     var tabId = sender.tab.id;
     var entry = { tabId: tabId, payload: payload, at: Date.now() };
-    chrome.storage.session.get(["pfTabStatus"], function (stored) {
-      var map = stored && stored.pfTabStatus ? stored.pfTabStatus : {};
-      map[String(tabId)] = entry;
-      chrome.storage.session.set({ pfTabStatus: map });
-    });
+    chrome.storage.session.set({["pfTabStatus:" + tabId]: entry});
+    if (audioRelay && (payload.phase === "disabled" || payload.phase === "not-watch-page")) {
+      audioReady.then(function () { if (audioRelay.isActive(tabId)) { audioRelay.stop(tabId); } });
+    }
     var badge = BADGE[payload.phase] || { text: "", color: "#6b7280" };
     chrome.action.setBadgeText({ tabId: tabId, text: badge.text });
     chrome.action.setBadgeBackgroundColor({ tabId: tabId, color: badge.color });
@@ -75,9 +130,9 @@ chrome.runtime.onMessage.addListener(function (msg, sender, respond) {
   }
 
   if (msg.type === "pf-get-cached-status") {
-    chrome.storage.session.get(["pfTabStatus"], function (stored) {
-      var map = stored && stored.pfTabStatus ? stored.pfTabStatus : {};
-      var entry = map[String(msg.tabId)];
+    var key = "pfTabStatus:" + msg.tabId;
+    chrome.storage.session.get([key], function (stored) {
+      var entry = stored && stored[key];
       respond(entry ? entry.payload : null);
     });
     return true; // asynchronous sendResponse

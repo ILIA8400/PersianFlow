@@ -100,10 +100,10 @@ class FasterWhisperEngine(AsrEngine):
             out: List[AsrSegment] = []
             for seg in segments_iter:
                 text = (seg.text or "").strip()
-                if not text:
+                if not any(ch.isalnum() for ch in text):
                     continue
                 start = offset + max(0.0, float(seg.start))
-                end = offset + max(start, float(seg.end))
+                end = offset + min(len(audio) / PCM_SAMPLE_RATE, float(seg.end))
                 if end - start < 0.05:
                     continue
                 out.append(AsrSegment(round(start, 3), round(end, 3), text))

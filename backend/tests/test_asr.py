@@ -21,6 +21,18 @@ from app.asr.base import AsrNotAvailableError, AsrSegment
 from app.asr.factory import create_asr_engine
 from app.asr.mock_engine import MockAsrEngine, energy_vad_segments
 from app.asr.stream import AsrStreamSession, BoundedQueue, VADChunker
+from app.asr.whisper_engine import FasterWhisperEngine
+
+
+def test_whisper_chunk_offset_is_applied_once():
+    from types import SimpleNamespace
+    engine = FasterWhisperEngine()
+    segment = SimpleNamespace(start=1.0, end=2.5, text='Test')
+    tail = SimpleNamespace(start=2.5, end=3.0, text='//')
+    late = SimpleNamespace(start=4.0, end=5.0, text='late')
+    engine._model = SimpleNamespace(transcribe=lambda *a, **kw: ([segment, tail, late], None))
+    cue, = engine.transcribe([0.1] * 48000, 16000, offset=120.0)
+    assert (cue.start, cue.end) == (121.0, 122.5)
 from app.core.config import AppConfig
 
 

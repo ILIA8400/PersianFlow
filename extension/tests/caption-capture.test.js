@@ -4,6 +4,34 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const captions = require("../content/caption-capture.js");
 
+test("overlay writes cannot re-emit an unchanged live caption", (t) => {
+  let mutate;
+  const previous = global.MutationObserver;
+  t.after(() => { global.MutationObserver = previous; });
+  global.MutationObserver = class {
+    constructor(fn) { mutate = fn; }
+    observe() {}
+    disconnect() {}
+  };
+  let text = "hello";
+  const player = {
+    querySelector: () => null,
+    querySelectorAll: () => [{ textContent: text }]
+  };
+  const seen = [];
+  const observer = captions.createLiveCaptionObserver(player, {
+    onCaption: sample => seen.push(sample.text)
+  });
+  observer.start();
+  for (let i = 0; i < 1000; i++) { mutate(); }
+  text = "";
+  mutate();
+  text = "hello";
+  mutate();
+  observer.stop();
+  assert.deepEqual(seen, ["hello", "", "hello"]);
+});
+
 // --------------------------------------------------------------------- //
 // ytInitialPlayerResponse extraction                                    //
 // --------------------------------------------------------------------- //
