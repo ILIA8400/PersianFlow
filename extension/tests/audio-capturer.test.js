@@ -4,6 +4,37 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const mod = require("../background/audio-capturer.js");
 
+test("slow sockets discard frames and disconnect releases tab audio", async () => {
+  let stops = 0;
+  const cap = makeCapturer({getUserMedia: async () => ({getAudioTracks: () => [{stop: () => stops++}]})});
+  await cap.start({});
+  const ws = FakeWebSocket.instances[0];
+  const ctx = FakeAudioContext.instances[0];
+  ws.bufferedAmount = 65536;
+  for (let i = 0; i < 15000; i++) { ctx.pump([0.2]); }
+  assert.equal(ws.sentRaw.length, 0);
+  ws.bufferedAmount = 0;
+  ctx.pump([0.3]);
+  assert.equal(ws.sentRaw.length, 1);
+  ws.close();
+  ws.onclose();
+  assert.equal(ctx.closed, true);
+  assert.equal(stops, 1);
+  assert.equal(ctx.node.onaudioprocess, null);
+});
+
+test("a late media grant cannot restart stopped capture", async () => {
+  let grant, stopped = false;
+  const cap = makeCapturer({getUserMedia: () => new Promise(resolve => { grant = resolve; })});
+  const started = cap.start({});
+  await Promise.resolve();
+  cap.stop();
+  grant({getAudioTracks: () => [{stop: () => { stopped = true; }}]});
+  await assert.rejects(started, /stopped/);
+  assert.equal(stopped, true);
+  assert.equal(FakeWebSocket.instances.length, 0);
+});
+
 /** WebSocket double with manual lifecycle control. */
 class FakeWebSocket {
   constructor(url) {

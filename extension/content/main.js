@@ -26,12 +26,41 @@
   var PF = self.PersianFlow;
   if (!PF) { return; }
 
-  var DEFAULT_BASE_URL = "http://127.0.0.1:8000";
-  var backend = new PF.backend.BackendClient({ baseUrl: DEFAULT_BASE_URL });
+  function streamCues(cues, options) {
+    return new Promise(function (resolve, reject) {
+      var port = chrome.runtime.connect({name: "pf-subtitles"});
+      function finish(err, value) {
+        options.signal.removeEventListener("abort", cancel);
+        port.disconnect();
+        if (err) { reject(err); } else { resolve(value); }
+      }
+      function cancel() { finish(PF.backend.BackendError("cancelled", "Video changed")); }
+      options.signal.addEventListener("abort", cancel, {once: true});
+      port.onDisconnect.addListener(function () {
+        finish(PF.backend.BackendError("down", "Subtitle connection lost"));
+      });
+      port.onMessage.addListener(function (msg) {
+        if (msg.error) { finish(PF.backend.BackendError(msg.kind, msg.error)); }
+        else if (msg.result) { finish(null, msg.result); }
+        else { options.onProgress(msg.done, msg.total); }
+      });
+      port.postMessage({cues: cues, engine: options.engine});
+    });
+  }
   var settingsStore = null;
   var sessionCache = null;
   var resizeObserver = null;
   var audioCueBox = null;   // Phase 5: live audio-mode cues
+  var controller = null;
+
+  function requestLocal(message) {
+    return chrome.runtime.sendMessage(message).then(function (reply) {
+      if (!reply || reply.error) {
+        throw PF.backend.BackendError(reply && reply.kind || "down", reply && reply.error);
+      }
+      return reply.data;
+    });
+  }
 
   var state = {
     settings: null,
@@ -104,6 +133,9 @@
   // teardown                                                             //
   // ------------------------------------------------------------------ //
   function teardownOverlay() {
+    if (controller) { controller.abort(); controller = null; }
+    document.removeEventListener("fullscreenchange", onGeometryChange);
+    window.removeEventListener("resize", onGeometryChange);
     state.player = null;
     if (state.liveObserver) {
       state.liveObserver.stop();
@@ -174,7 +206,6 @@
     state.sync.setCues(displayCues);
     state.sync.start();
     state.overlay.setPill("");
-    state.overlay.hide();
     postStatus({
       phase: "ready",
       strategy: meta.strategy,
@@ -196,7 +227,8 @@
       return;
     }
 
-    postStatus({ phase: "locating", strategy: null, progress: null,
+    controller = new AbortController();
+    postStatus({ phase: "locating", strategy: null, counts: null, progress: null,
       error: null });
 
     waitForVideo().then(function (video) {
@@ -234,7 +266,7 @@
   function tryCachedSession(videoId, seq) {
     return sessionCache.get(videoId, engineName()).then(function (record) {
       if (seq !== state.jobSeq || !record) { return false; }
-      return backend.fetchSessionCues(record.sessionId).then(function (cues) {
+      return requestLocal({type: "pf-session", id: record.sessionId}).then(function (cues) {
         if (seq !== state.jobSeq) { return false; }
         if (!cues) {
           sessionCache.remove(videoId, engineName());
@@ -249,7 +281,8 @@
 
   /** Strategy A: timedtext cue list + progressive WebSocket translation. */
   function runTimedtextPipeline(videoId, seq) {
-    return fetch(location.href, { credentials: "include" })
+    var init = { credentials: "include", signal: controller.signal };
+    return fetch(location.href, init)
       .then(function (res) { return res.text(); })
       .then(function (html) {
         if (seq !== state.jobSeq) { return true; }
@@ -258,7 +291,7 @@
         var track = PF.captions.pickEnglishTrack(tracks);
         if (!track || !track.baseUrl) { return false; }
         postStatus({ phase: "capturing", strategy: "timedtext" });
-        return fetch(track.baseUrl + "&fmt=json3", { credentials: "include" })
+        return fetch(track.baseUrl + "&fmt=json3", init)
           .then(function (res) {
             if (!res.ok) { return false; }
             return res.json().then(function (json3) {
@@ -281,7 +314,8 @@
       counts: { source: sourceCues.length, translated: 0 },
       progress: { done: 0, total: 0 } });
     state.overlay.setPill("Translating subtitles…");
-    return backend.translateCuesProgressive(sourceCues, {
+    return streamCues(sourceCues, {
+      signal: controller.signal,
       engine: engineName(),
       onProgress: function (done, total) {
         if (seq !== state.jobSeq) { return; }
@@ -338,8 +372,9 @@
       // Keep only the latest visible line while a slow translation runs.
       if (busy) { return; }
       busy = true;
-      backend.translateText(text, { engine: engineName() }).then(function (data) {
+      requestLocal({type: "pf-live-translate", text: text, engine: engineName()}).then(function (data) {
         if (seq !== state.jobSeq) { return; }
+        state.overlay.setPill("");
         index.put(text, data.translation);
         postStatus({ phase: "live-capture", error: null,
           counts: { source: index.size(), translated: index.size() } });
@@ -348,10 +383,8 @@
         }
       }).catch(function (err) {
         if (seq !== state.jobSeq) { return; }
-        if (err && err.kind === "down") {
-          state.overlay.setPill("Local server unreachable — see popup");
-          postStatus({ phase: "backend-down", error: String(err.message || err) });
-        }
+        state.overlay.setPill("Translation failed — see popup");
+        postStatus({ phase: err.kind === "down" ? "backend-down" : "error", error: String(err.message || err) });
       }).finally(function () {
         busy = false;
         if (seq === state.jobSeq && visibleText !== text) { display(visibleText); }
@@ -374,7 +407,11 @@
   var lastHref = null;
 
   function onNavigation() {
-    if (location.href === lastHref) { return; }
+    if (!state.settings || location.href === lastHref) { return; }
+    if (lastHref && currentVideoId() === state.videoId && state.player && state.player.isConnected) {
+      lastHref = location.href;
+      return;
+    }
     lastHref = location.href;
     state.jobSeq++;
     teardownOverlay();
@@ -390,19 +427,14 @@
   // settings                                                             //
   // ------------------------------------------------------------------ //
   function applySettings(next) {
-    var wasEnabled = state.settings ? state.settings.enabled : false;
+    var previous = state.settings;
     state.settings = next;
     if (state.overlay) { state.overlay.applySettings(next); }
     if (audioCueBox) { audioCueBox._settings = next; }
-    if (wasEnabled !== next.enabled) {
-      if (next.enabled) {
-        state.jobSeq++;
-        runPipeline(state.jobSeq);
-      } else {
-        state.jobSeq++;
-        teardownOverlay();
-        postStatus({ phase: "disabled", progress: null, error: null });
-      }
+    if (state.videoId && previous && (previous.enabled !== next.enabled || previous.engine !== next.engine)) {
+      state.jobSeq++;
+      teardownOverlay();
+      runPipeline(state.jobSeq);
     }
   }
 

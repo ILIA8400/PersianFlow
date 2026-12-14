@@ -112,8 +112,8 @@
     style.overflowWrap = "break-word";
     style.pointerEvents = "none";
     style.direction = "rtl";
-    style.visibility = "hidden";
-    style.opacity = "0";
+    style.visibility = this._visible ? "visible" : "hidden";
+    style.opacity = this._visible ? "1" : "0";
     style.transition = "opacity 120ms linear";
 
     var pillStyle = this._pill.style;

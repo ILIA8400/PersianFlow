@@ -22,7 +22,7 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Request, WebSocket
 from starlette.websockets import WebSocketDisconnect
 
-from ..asr.audio import AudioFormatError, wav_bytes_to_16k_mono
+from ..asr.audio import AudioFormatError, int16_to_float32, wav_bytes_to_16k_mono
 from ..asr.base import AsrNotAvailableError, AsrError
 from ..asr.stream import AsrStreamSession, BoundedQueue
 from ..core.config import AppConfig
@@ -399,7 +399,8 @@ async def transcribe(request: Request):
         item = seg.as_dict()
         if translate and seg.text.strip():
             cached = (request.app.state.service_cache
-                      .get(seg.text, cfg.source_language, cfg.target_language)
+                      .get(seg.text, cfg.source_language, cfg.target_language,
+                           engine_cache_namespace(translation_engine))
                       if request.app.state.service_cache is not None else None)
             if cached is not None:
                 item["translation"] = cached
@@ -409,7 +410,8 @@ async def transcribe(request: Request):
                     cfg.source_language, cfg.target_language)
                 if request.app.state.service_cache is not None:
                     request.app.state.service_cache.put(
-                        seg.text, cfg.source_language, cfg.target_language, tr)
+                        seg.text, cfg.source_language, cfg.target_language, tr,
+                        engine_cache_namespace(translation_engine))
                 item["translation"] = tr
         out.append(item)
 
@@ -512,7 +514,8 @@ async def ws_transcribe(websocket: WebSocket):
         item = seg.as_dict()
         if translate and seg.text.strip():
             cache = app_state.service_cache
-            cached = (cache.get(seg.text, src, tgt)
+            namespace = engine_cache_namespace(translation_engine)
+            cached = (cache.get(seg.text, src, tgt, namespace)
                      if cache is not None else None)
             if cached is not None:
                 item["translation"] = cached
@@ -520,7 +523,7 @@ async def ws_transcribe(websocket: WebSocket):
                 tr = await asyncio.to_thread(
                     translation_engine.translate, seg.text, src, tgt)
                 if cache is not None:
-                    cache.put(seg.text, src, tgt, tr)
+                    cache.put(seg.text, src, tgt, tr, namespace)
                 item["translation"] = tr
         await _ws_send(websocket, {"type": "segment", **item})
 
@@ -583,7 +586,7 @@ async def ws_transcribe(websocket: WebSocket):
                 await _ws_send(websocket, {"type": "backpressure",
                                            "dropped": payload})
                 continue
-            chunks = session.feed_pcm(payload, sample_rate, channels)
+            chunks = session.feed_pcm(int16_to_float32(payload), sample_rate, channels)
             emitted_total += await _process_closed_chunks(chunks)
 
         # Final flush: close the open chunk (if any), transcribe the tail.

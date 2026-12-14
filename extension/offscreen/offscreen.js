@@ -42,7 +42,7 @@
     if (msg.type === "pf-audio-start") {
       stopCurrent();
       activeTabId = msg.tabId;
-      capturer = new audio.Capturer({
+      var current = capturer = new audio.Capturer({
         onSegment: function (segment) {
           postToWorker({ type: "pf-audio-cue", tabId: activeTabId,
                          segment: segment });
@@ -59,6 +59,7 @@
         engine: msg.engine,
         asr: msg.asr
       }).catch(function (err) {
+        if (capturer !== current) { return; }
         postToWorker({ type: "pf-audio-status", tabId: activeTabId,
                        phase: "error", detail: String(err && err.message) });
         stopCurrent();
@@ -66,7 +67,7 @@
       return false;
     }
 
-    if (msg.type === "pf-audio-stop") {
+    if (msg.type === "pf-audio-stop" && msg.tabId === activeTabId) {
       stopCurrent();
       return false;
     }

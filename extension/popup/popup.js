@@ -310,8 +310,13 @@
           state.settings.engine !== "default") {
         opts.engine = state.settings.engine;
       }
-      env.sendToWorker({ type: "pf-audio-toggle", opts: opts })
-        .then(refreshAudioState);
+      env.queryActiveTab().then(function (tab) {
+        if (!tab) { return null; }
+        return env.sendToWorker({ type: "pf-audio-toggle", tabId: tab.id, opts: opts });
+      }).then(function (reply) {
+        if (reply && reply.error) { renderTabStatus({phase: "audio-error", error: reply.error}); }
+        refreshAudioState();
+      });
       // optimistic UI; corrected by the storage watcher within ~1s
       renderAudio(event.target.checked, null);
     });
@@ -323,8 +328,6 @@
     });
     $("engine-select").addEventListener("change", function (event) {
       save({ engine: event.target.value });
-      // New engine invalidates the translation cached for this video.
-      env.sendToTab({ type: "pf-retranslate" });
     });
     $("overlay-mode").addEventListener("change", function (event) {
       save({ overlayMode: event.target.value });

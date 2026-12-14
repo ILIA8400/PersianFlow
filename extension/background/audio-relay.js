@@ -28,7 +28,7 @@
 })(typeof self !== "undefined" ? self : this, function (_unused) {
   "use strict";
 
-  var OFFSCREEN_URL = "../offscreen/offscreen.html";
+  var OFFSCREEN_URL = "offscreen/offscreen.html";
   var STORAGE_KEY = "pfAudioMode";   // chrome.storage.session map tabId->bool
 
   /**
@@ -103,9 +103,7 @@
           engine: opts.engine || null,
           asr: opts.asr || null
         };
-        return self._postMessage(message);
-      })
-      .then(function () {
+        Object.keys(self._active).forEach(function (key) { self.stop(Number(key)); });
         self._active[String(tabId)] = {
           baseUrl: opts.baseUrl || "http://127.0.0.1:8000",
           translate: opts.translate !== false,
@@ -114,6 +112,7 @@
         self._persistState();
         self._notifyTab(tabId, { type: "pf-audio-status",
                                  phase: "starting" });
+        return self._postMessage(message);
       });
   };
 
@@ -225,19 +224,13 @@
       return false;
     }
     if (msg.type === "pf-audio-status" && msg.tabId) {
-      // phase: running|backpressure|error|stopped — surfaced via storage
-      if (this._storage && this._storage.get) {
-        var self = this;
-        this._storage.get([STORAGE_KEY], function (stored) {
-          var map = (stored && stored[STORAGE_KEY]) || {};
-          var entry = map[String(msg.tabId)];
-          if (entry) {
-            entry.phase = msg.phase || "running";
-            map[String(msg.tabId)] = entry;
-            self._storage.set(
-              (function () { var o = {}; o[STORAGE_KEY] = map; return o; })());
-          }
-        });
+      var entry = this._active[String(msg.tabId)];
+      if (entry) {
+        if (msg.phase === "error" || msg.phase === "stopped") {
+          delete this._active[String(msg.tabId)];
+          this._notifyTab(msg.tabId, {type: "pf-audio-status", phase: "stopped"});
+        } else { entry.phase = msg.phase || "running"; }
+        this._persistState();
       }
       return false;
     }
