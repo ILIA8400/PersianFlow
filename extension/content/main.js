@@ -40,10 +40,7 @@
     player: null,
     overlay: null,
     sync: null,
-    sourceCues: [],
     liveObserver: null,
-    livePending: {},     // normalized text -> true while a request is out
-    index: new PF.store.TranslationIndex(),
     lastStatus: { phase: "starting" }
   };
 
@@ -107,6 +104,7 @@
   // teardown                                                             //
   // ------------------------------------------------------------------ //
   function teardownOverlay() {
+    state.player = null;
     if (state.liveObserver) {
       state.liveObserver.stop();
       state.liveObserver = null;
@@ -268,7 +266,6 @@
               var sourceCues = PF.store.normalizeCueList(
                 PF.captions.parseJson3(json3));
               if (!sourceCues.length) { return false; }
-              state.sourceCues = sourceCues;
               return translateSourceCues(videoId, sourceCues, seq);
             });
           });
@@ -324,46 +321,47 @@
    */
   function runLiveCapturePipeline(videoId, seq) {
     if (!state.overlay) { return true; }
-    state.index = new PF.store.TranslationIndex();
-    state.livePending = {};
+    var index = new PF.store.TranslationIndex();
+    var busy = false;
+    var visibleText = "";
     state.overlay.setPill("Live caption capture — enable CC to see originals");
     postStatus({ phase: "live-capture", strategy: "live-dom",
       progress: null, error: null });
+    function display(text) {
+      if (!text) { state.overlay.hide(); return; }
+      var known = index.get(text);
+      if (known !== null) {
+        state.overlay.show({ source: text, translation: known });
+        return;
+      }
+      state.overlay.hide();
+      // Keep only the latest visible line while a slow translation runs.
+      if (busy) { return; }
+      busy = true;
+      backend.translateText(text, { engine: engineName() }).then(function (data) {
+        if (seq !== state.jobSeq) { return; }
+        index.put(text, data.translation);
+        postStatus({ phase: "live-capture", error: null,
+          counts: { source: index.size(), translated: index.size() } });
+        if (visibleText === text) {
+          state.overlay.show({ source: text, translation: data.translation });
+        }
+      }).catch(function (err) {
+        if (seq !== state.jobSeq) { return; }
+        if (err && err.kind === "down") {
+          state.overlay.setPill("Local server unreachable — see popup");
+          postStatus({ phase: "backend-down", error: String(err.message || err) });
+        }
+      }).finally(function () {
+        busy = false;
+        if (seq === state.jobSeq && visibleText !== text) { display(visibleText); }
+      });
+    }
     state.liveObserver = PF.captions.createLiveCaptionObserver(state.player, {
       onCaption: function (sample) {
         if (seq !== state.jobSeq) { return; }
-        if (!sample.visible || !sample.text) {
-          state.overlay.hide();
-          return;
-        }
-        var known = state.index.get(sample.text);
-        if (known !== null) {
-          state.overlay.show({ source: sample.text, translation: known });
-          return;
-        }
-        if (state.livePending[sample.text]) { return; }
-        state.livePending[sample.text] = true;
-        backend.translateText(sample.text, { engine: engineName() })
-          .then(function (data) {
-            state.index.put(sample.text, data.translation);
-            postStatus({ phase: "live-capture",
-              counts: { source: state.index.size(), translated: state.index.size() } });
-            if (seq === state.jobSeq) {
-              state.overlay.show({
-                source: sample.text,
-                translation: data.translation
-              });
-            }
-          })
-          .catch(function (err) {
-            if (seq !== state.jobSeq) { return; }
-            if (err && err.kind === "down") {
-              state.overlay.setPill("Local server unreachable — see popup");
-              postStatus({ phase: "backend-down",
-                error: String(err.message || err) });
-            }
-          })
-          .then(function () { delete state.livePending[sample.text]; });
+        visibleText = sample.text;
+        display(visibleText);
       }
     });
     state.liveObserver.start();
@@ -381,8 +379,6 @@
     state.jobSeq++;
     teardownOverlay();
     state.videoId = currentVideoId();
-    state.index = new PF.store.TranslationIndex();
-    state.livePending = {};
     if (!state.videoId) {
       postStatus({ phase: "not-watch-page", progress: null, error: null });
       return;
@@ -403,6 +399,7 @@
         state.jobSeq++;
         runPipeline(state.jobSeq);
       } else {
+        state.jobSeq++;
         teardownOverlay();
         postStatus({ phase: "disabled", progress: null, error: null });
       }

@@ -47,7 +47,7 @@
   function BackendClient(options) {
     options = options || {};
     this.baseUrl = options.baseUrl || "http://127.0.0.1:8000";
-    this._fetch = options.fetchLike || (typeof fetch === "function" ? fetch : null);
+    this._fetch = options.fetchLike || (typeof fetch === "function" ? fetch.bind(globalThis) : null);
     this._WebSocket = options.WebSocketLike ||
       (typeof WebSocket === "function" ? WebSocket : null);
     this._openTimeoutMs = options.openTimeoutMs || OPEN_TIMEOUT_MS;

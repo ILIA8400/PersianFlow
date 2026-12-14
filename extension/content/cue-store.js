@@ -5,8 +5,7 @@
  *
  *   TranslationIndex  — normalized-text -> translation map, consulted
  *     before every single-line request, so an already-translated caption
- *     (repeat lines are extremely common in subtitles) is never sent to
- *     the backend twice ("no repeated translation").
+ *     can be reused while it remains in the recent caption cache.
  *
  *   VideoSessionCache — videoId+engine -> backend session id, stored in
  *     chrome.storage.local with bounded LRU eviction. Revisiting a video
@@ -62,6 +61,7 @@
   TranslationIndex.prototype.put = function (text, translation) {
     var key = this.key(text);
     if (key) { this._map.set(key, String(translation == null ? "" : translation)); }
+    if (this._map.size > 1024) { this._map.delete(this._map.keys().next().value); }
   };
 
   TranslationIndex.prototype.size = function () {
