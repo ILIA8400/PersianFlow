@@ -105,6 +105,24 @@
     });
   };
 
+  // NLLB can omit everything after the first sentence. Keep wrapped lines
+  // together and translate sentences in order, with only one request in flight.
+  BackendClient.prototype.translateLiveCaption = async function (text, options) {
+    if ((options && options.engine && !["default", "nllb"].includes(options.engine)) ||
+        typeof Intl.Segmenter !== "function") {
+      return this.translateText(text, options);
+    }
+    var segments = new Intl.Segmenter("en", {granularity: "sentence"});
+    var translations = [];
+    for (var part of segments.segment(text)) {
+      var sentence = part.segment.trim();
+      if (!sentence) { continue; }
+      var result = await this.translateText(sentence, options);
+      translations.push(result.translation);
+    }
+    return {translation: translations.join(" ")};
+  };
+
   /** Fetch stored cues by session id; resolves null when unknown/expired. */
   BackendClient.prototype.fetchSessionCues = function (sessionId) {
     return this._json("/api/subtitles/sessions/" + encodeURIComponent(sessionId))

@@ -91,7 +91,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, respond) {
     if (msg.type === "pf-session" && /^[a-f0-9]{12}$/.test(msg.id)) {
       job = backend.fetchSessionCues(msg.id);
     } else if (msg.type === "pf-live-translate" && typeof msg.text === "string" && msg.text.length <= 5000) {
-      job = backend.translateText(msg.text, {engine: msg.engine});
+      job = backend.translateLiveCaption(msg.text, {engine: msg.engine});
     } else {
       respond({error: "Invalid caption request"});
       return false;

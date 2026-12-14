@@ -4,6 +4,38 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const captions = require("../content/caption-capture.js");
 
+test("live captions include every line and update when only the second line changes", (t) => {
+  const previous = global.MutationObserver;
+  t.after(() => { global.MutationObserver = previous; });
+  let mutate;
+  global.MutationObserver = class {
+    constructor(fn) { mutate = fn; }
+    observe() {}
+    disconnect() {}
+  };
+  const span = textContent => ({ textContent, contains: () => false });
+  const lines = [span("First"), span(" "), span("second.")];
+  const nested = [span("New"), span("line")];
+  const wrapper = {textContent: "New line", contains: node => nested.includes(node)};
+  const player = {
+    querySelector: () => null,
+    querySelectorAll: selector => selector === ".ytp-caption-segment" ? lines :
+      [wrapper, ...nested, span("again.")]
+  };
+  const seen = [];
+  const observer = captions.createLiveCaptionObserver(player, {
+    onCaption: sample => seen.push(sample.text)
+  });
+  observer.start();
+  lines[2].textContent = "second sentence.";
+  mutate();
+  mutate();
+  lines.length = 0;
+  mutate();
+  observer.stop();
+  assert.deepEqual(seen, ["First second.", "First second sentence.", "New line again."]);
+});
+
 test("overlay writes cannot re-emit an unchanged live caption", (t) => {
   let mutate;
   const previous = global.MutationObserver;

@@ -169,8 +169,7 @@
 
   /**
    * Strategy B: live caption observer. Candidates are tried in order and
-   * ALL of them are queried on every mutation batch, so a YouTube DOM
-   * rename breaks at most one entry point. Requires the CC overlay to be
+   * Use all segments from the first matching layout. Requires the CC overlay to be
    * visible (user must enable captions).
    *
    * callbacks: onCaption({ text, visible, timeMs })
@@ -185,10 +184,17 @@
   function readVisibleCaption(playerEl) {
     for (var i = 0; i < CAPTION_SELECTORS.length; i++) {
       var nodes = playerEl.querySelectorAll(CAPTION_SELECTORS[i]);
+      var parts = [];
+      var outer = null;
       for (var j = 0; j < nodes.length; j++) {
-        var text = normalizeCaptionText(nodes[j].textContent || "");
-        if (text) { return text; }
+        var node = nodes[j];
+        // A wrapper span already includes the text of its nested spans.
+        if (outer && outer.contains(node)) { continue; }
+        outer = node;
+        var text = normalizeCaptionText(node.textContent || "");
+        if (text) { parts.push(text); }
       }
+      if (parts.length) { return parts.join(" "); }
     }
     return "";
   }
