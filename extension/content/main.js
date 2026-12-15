@@ -228,6 +228,7 @@
     });
     var merged = PF.store.mergeTranslatedCues(sourceCues, wireCues);
     merged.forEach(function (cue) {
+      cue.text = PF.settings.persianText(cue.text);
       cue.sourceText = sourceTextByIdx.get(cue.index) || "";
     });
     var displayCues = PF.store.normalizeCueList(merged);
@@ -406,11 +407,12 @@
       requestLocal({type: "pf-live-translate", text: text, engine: engineName()}).then(function (data) {
         if (seq !== state.jobSeq) { return; }
         state.overlay.setPill("");
-        index.put(text, data.translation);
+        var translation = PF.settings.persianText(data.translation);
+        index.put(text, translation);
         postStatus({ phase: "live-capture", error: null,
           counts: { source: index.size(), translated: index.size() } });
         if (visibleText === text) {
-          state.overlay.show({ source: text, translation: data.translation });
+          state.overlay.show({ source: text, translation: translation });
         }
       }).catch(function (err) {
         if (seq !== state.jobSeq) { return; }

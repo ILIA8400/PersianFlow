@@ -204,6 +204,7 @@
     translation.split("\n").forEach(function (line) {
       var el = doc.createElement("span");
       el.className = "pf-line";
+      el.lang = "fa";
       el.style.display = "block";
       el.style.unicodeBidi = "plaintext";
       el.textContent = line;

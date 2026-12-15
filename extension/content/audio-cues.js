@@ -107,18 +107,20 @@
     if (!cue || typeof cue !== "object") { return; }
     var s = this._settings || settings.DEFAULTS;
     if (s.enabled === false) { return; }
-    var persian = String(cue.translation || cue.text || "").trim();
     var english = String(cue.text || "").trim();
+    var persian = cue.translation ? settings.persianText(cue.translation).trim() : english;
     if (!persian) { return; }
 
     this._ensureElement(s);
     var el = this._element;
+    el.lang = cue.translation ? 'fa' : 'en';
     el.style.visibility = "visible";
     var bilingual = s.overlayMode === "bilingual" && english && cue.translation;
     el.textContent = persian;
     if (bilingual) {
       var sub = this._doc.createElement("div");
       sub.className = "pf-audio-sub";
+      sub.lang = 'en';
       sub.textContent = english;
       el.textContent = "";
       el.appendChild(this._rtlLine(persian));

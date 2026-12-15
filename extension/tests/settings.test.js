@@ -4,6 +4,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const settings = require("../content/settings.js");
 
+test('Persian subtitles preserve half-spaces, punctuation and mixed lines', () => {
+  const text = 'مي‌كنى؟\nAPI v2.1 — یک';
+  assert.equal(settings.persianText(text), 'می‌کنی؟\nAPI v2.1 — یک');
+  assert.equal(settings.searchKey(text), settings.searchKey('می کنی؟ api V2.1 — یک'));
+});
+
 test("cloud model and provider survive settings validation without a key", () => {
   const engine = "api:v1:openrouter:openai/gpt-4o-mini:free";
   const saved = settings.validateSettings({engine, key: "dummy"});

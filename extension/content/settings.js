@@ -99,6 +99,16 @@
     return FONT_PRESETS[preset] || FONT_PRESETS.system;
   }
 
+  // Translation engines sometimes mix Arabic and Persian code points.
+  // Keep half-spaces, line breaks and embedded Latin text intact.
+  function persianText(text) {
+    return String(text ?? '').replace(/[\u064A\u0649]/g, 'ی').replace(/\u0643/g, 'ک');
+  }
+
+  function searchKey(text) {
+    return persianText(text).toLowerCase().replace(/[\s\u200C]+/g, ' ').trim();
+  }
+
   /**
    * Storage adapter. `storage` is anything with the `chrome.storage.sync`
    * surface (`get`/`set`); tests inject an in-memory implementation.
@@ -145,6 +155,8 @@
     FONT_PRESETS: FONT_PRESETS,
     validateSettings: validateSettings,
     fontStack: fontStack,
+    persianText: persianText,
+    searchKey: searchKey,
     SettingsStore: SettingsStore
   };
 });

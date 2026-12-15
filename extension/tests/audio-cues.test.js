@@ -125,6 +125,13 @@ test("bilingual mode shows the English line under the Persian", () => {
   assert.equal(box._element.children[1].textContent, "hello");
 });
 
+test('audio normalizes the Persian translation and retains the original line', () => {
+  const { box } = makeBox({ enabled: true, overlayMode: 'bilingual' });
+  box.showCue({start: 0, end: 2, text: 'كتاب', translation: 'يك كتاب'});
+  assert.equal(box._element.children[0].textContent, 'یک کتاب');
+  assert.equal(box._element.children[1].textContent, 'كتاب');
+});
+
 test("disabled settings suppress the cue entirely", () => {
   const { box, timers } = makeBox({ enabled: false,
     overlayMode: "translation", fontSize: 28 });

@@ -1,4 +1,5 @@
 function wireLibrary(env, t) {
+  const {persianText, searchKey} = PersianFlow.settings;
   const $ = id => document.getElementById(id);
   const select = $('videos');
   let videos = [];
@@ -8,11 +9,12 @@ function wireLibrary(env, t) {
     const video = selected();
     const cues = video?.cues || [];
     $('copy').disabled = $('export').disabled = !cues.length;
-    const query = $('search').value.trim().toLowerCase();
+    const query = searchKey($('search').value);
     const items = document.createDocumentFragment();
     for (const cue of cues) {
-      if (!cue.text.toLowerCase().includes(query)) continue;
+      if (query && !searchKey(cue.text).includes(query)) continue;
       const line = document.createElement('button');
+      line.lang = 'fa';
       line.textContent = timestamp(cue.start_ms).slice(0,8) + '  ' + cue.text;
       line.onclick = async () => {
         const answer = await env.sendToTab({type:'pf-seek', id:video.id, ms:cue.start_ms});
@@ -29,6 +31,10 @@ function wireLibrary(env, t) {
     const current = await env.sendToTab({type:'pf-transcript'});
     const {pfHistory = []} = env.preview ? {} : await chrome.storage.local.get('pfHistory');
     videos = current?.cues?.length ? [current, ...pfHistory.filter(v => v.id !== current.id)] : pfHistory;
+    // Normalize older saved subtitles for display, copying and SRT export.
+    for (const video of videos) {
+      for (const cue of video.cues || []) cue.text = persianText(cue.text);
+    }
     select.replaceChildren(...videos.map(v => new Option(v.title, v.id)));
     render();
   }
