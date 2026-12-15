@@ -67,6 +67,7 @@
     videoId: null,
     jobSeq: 0,          // invalidates stale async work on navigation
     player: null,
+    video: null,
     overlay: null,
     sync: null,
     liveObserver: null,
@@ -124,12 +125,12 @@
     return null;
   }
 
-  function waitForVideo(timeoutMs) {
+  function waitForVideo(seq, timeoutMs) {
     return new Promise(function (resolve) {
       var deadline = Date.now() + (timeoutMs || 20000);
       (function poll() {
-        var video = document.querySelector("video.html5-main-video") ||
-          document.querySelector("video");
+        if (seq !== state.jobSeq) { resolve(null); return; }
+        var video = PF.captions.findVideo(document, location.pathname);
         if (video) { resolve(video); return; }
         if (Date.now() > deadline) { resolve(null); return; }
         setTimeout(poll, 250);
@@ -138,10 +139,7 @@
   }
 
   function resolvePlayer(video) {
-    return document.getElementById("movie_player") ||
-      document.querySelector(".html5-video-player") ||
-      (video.closest ? video.closest(".html5-video-player") : null) ||
-      video.parentNode;
+    return video.closest('#movie_player, .html5-video-player') || video.parentNode;
   }
 
   function engineName() {
@@ -157,6 +155,7 @@
     document.removeEventListener("fullscreenchange", onGeometryChange);
     window.removeEventListener("resize", onGeometryChange);
     state.player = null;
+    state.video = null;
     if (state.liveObserver) {
       state.liveObserver.stop();
       state.liveObserver = null;
@@ -262,7 +261,7 @@
     postStatus({ phase: "locating", strategy: null, counts: null, progress: null,
       error: null });
 
-    waitForVideo().then(function (video) {
+    waitForVideo(seq).then(function (video) {
       if (seq !== state.jobSeq || !video) {
         if (seq === state.jobSeq && !video) {
           postStatus({ phase: "error", error: "No <video> element found." });
@@ -271,6 +270,7 @@
       }
       var player = resolvePlayer(video);
       state.player = player;
+      state.video = video;
       ensureOverlay(player, video);
       return tryCachedSession(videoId, seq)
         .then(function (handled) {
@@ -438,8 +438,13 @@
   var lastHref = null;
 
   function onNavigation() {
-    if (!state.settings || location.href === lastHref) { return; }
-    if (lastHref && currentVideoId() === state.videoId && state.player && state.player.isConnected) {
+    if (!state.settings) { return; }
+    // A player or its video can be replaced without a URL change.
+    var replaced = state.video && (!state.video.isConnected ||
+      resolvePlayer(state.video) !== state.player ||
+      PF.captions.findVideo(document, location.pathname) !== state.video);
+    if (!replaced && location.href === lastHref) { return; }
+    if (!replaced && lastHref && currentVideoId() === state.videoId && state.player) {
       lastHref = location.href;
       return;
     }
@@ -549,7 +554,8 @@
     setInterval(function () {
       onNavigation();
       if (!state.settings || !state.videoId || !chrome.runtime.id) return;
-      const controls = document.querySelector('#movie_player .ytp-right-controls');
+      const video = state.video || PF.captions.findVideo(document, location.pathname);
+      const controls = video && resolvePlayer(video).querySelector('.ytp-right-controls');
       if (!controls) return;
       let button = controls.querySelector('.pf-player-toggle');
       if (!button) {

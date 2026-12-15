@@ -97,7 +97,7 @@
     if (!Array.isArray(tracks)) { return null; }
     var english = tracks.filter(function (t) {
       return t && typeof t.languageCode === "string" &&
-        t.languageCode.toLowerCase().indexOf("en") === 0;
+        /^en(?:-|$)/i.test(t.languageCode);
     });
     if (!english.length) { return null; }
     function score(track) {
@@ -139,10 +139,10 @@
     if (!data || !Array.isArray(data.events)) { return []; }
     var cues = [];
     data.events.forEach(function (event) {
-      if (typeof event.tStartMs !== "number") { return; }
+      if (!event || !Number.isFinite(event.tStartMs)) { return; }
       var text = extractEventText(event);
       if (!text) { return; }
-      var duration = typeof event.dDurationMs === "number"
+      var duration = Number.isFinite(event.dDurationMs)
         ? Math.max(0, Math.round(event.dDurationMs)) : 2000;
       cues.push({
         index: cues.length + 1,
@@ -231,7 +231,18 @@
     };
   }
 
+  // YouTube can keep the previous player mounted while a Short loads.
+  function findVideo(doc, pathname) {
+    var shorts = pathname.startsWith('/shorts/');
+    var scope = shorts ? doc.querySelector('ytd-reel-video-renderer[is-active]') :
+      doc.querySelector('ytd-watch-flexy #movie_player');
+    if (!scope && shorts && doc.querySelector('ytd-reel-video-renderer')) { return null; }
+    scope = scope || doc;
+    return scope.querySelector('video.html5-main-video') || scope.querySelector('video');
+  }
+
   return {
+    findVideo: findVideo,
     extractPlayerResponse: extractPlayerResponse,
     captionTracksFrom: captionTracksFrom,
     pickEnglishTrack: pickEnglishTrack,

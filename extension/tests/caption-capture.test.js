@@ -4,6 +4,37 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const captions = require("../content/caption-capture.js");
 
+test("Shorts waits for the active video instead of using a previous player", () => {
+  const previous = {}, current = {};
+  let active = null;
+  const doc = { querySelector(selector) {
+    return selector.endsWith('[is-active]') ? active : previous;
+  }};
+  assert.equal(captions.findVideo(doc, '/shorts/abc'), null);
+  active = {querySelector: () => null};
+  assert.equal(captions.findVideo(doc, '/shorts/abc'), null);
+  active = {querySelector: () => current};
+  assert.equal(captions.findVideo(doc, '/shorts/abc'), current);
+});
+
+test("watch pages prefer the main player over a preview video", () => {
+  const main = {}, preview = {};
+  const doc = { querySelector: selector => selector === 'ytd-watch-flexy #movie_player'
+    ? {querySelector: () => main} : preview };
+  assert.equal(captions.findVideo(doc, '/watch'), main);
+});
+
+test("invalid events do not discard later captions", () => {
+  const segs = [{utf8: 'hello'}];
+  assert.deepEqual(captions.parseJson3({events: [null, {tStartMs: NaN, segs},
+    {tStartMs: 100, dDurationMs: Infinity, segs}]}),
+    [{index: 1, start_ms: 100, end_ms: 2100, text: 'hello'}]);
+});
+
+test("English track selection requires a complete language subtag", () => {
+  assert.equal(captions.pickEnglishTrack([{languageCode: 'enochian'}]), null);
+});
+
 test("live captions include every line and update when only the second line changes", (t) => {
   const previous = global.MutationObserver;
   t.after(() => { global.MutationObserver = previous; });
