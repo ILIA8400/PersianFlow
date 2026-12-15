@@ -68,6 +68,7 @@
     jobSeq: 0,          // invalidates stale async work on navigation
     player: null,
     video: null,
+    replayMs: null,
     overlay: null,
     sync: null,
     liveObserver: null,
@@ -156,6 +157,7 @@
     window.removeEventListener("resize", onGeometryChange);
     state.player = null;
     state.video = null;
+    state.replayMs = null;
     if (state.liveObserver) {
       state.liveObserver.stop();
       state.liveObserver = null;
@@ -206,6 +208,7 @@
       state.overlay.hide();
       return;
     }
+    state.replayMs = cue.start_ms;
     state.overlay.show({
       source: cue.sourceText || null,
       translation: cue.text
@@ -427,6 +430,8 @@
       onCaption: function (sample) {
         if (seq !== state.jobSeq) { return; }
         visibleText = sample.text;
+        // Remember when CC appeared, before translation latency.
+        if (visibleText) { state.replayMs = sample.timeMs; }
         display(visibleText);
       }
     });
@@ -564,14 +569,27 @@
         button = document.createElement('button');
         button.className = 'ytp-button pf-player-toggle';
         button.textContent = 'فا';
-        button.style.cssText = 'font: bold 19px Tahoma;vertical-align:top;min-width:36px';
+        button.lang = 'fa';
+        button.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;text-align:center;padding:0;min-width:36px;font:bold 19px/1 Tahoma;vertical-align:middle';
         button.addEventListener('click', e => {
           e.stopPropagation();
-          if (e.isTrusted) chrome.storage.sync.set({enabled: !state.settings.enabled});
+          if (!e.isTrusted) return;
+          if (e.shiftKey) {
+            const current = state.video;
+            if (!current || !Number.isFinite(state.replayMs) || state.player.classList.contains('ad-showing')) return;
+            const start = state.replayMs / 1000;
+            if (start > current.currentTime + 0.001) return;
+            current.currentTime = start;
+            current.play().catch(() => {});
+            return;
+          }
+          chrome.storage.sync.set({enabled: !state.settings.enabled});
         });
         controls.prepend(button);
       }
-      button.title = state.settings.english ? 'Persian subtitles · Alt+Shift+P' : 'زیرنویس فارسی · Alt+Shift+P';
+      button.title = state.settings.english
+        ? 'Persian subtitles · Alt+Shift+P · Shift+click to replay the last caption'
+        : 'زیرنویس فارسی · Alt+Shift+P · تکرار آخرین زیرنویس با Shift و کلیک';
       button.setAttribute('aria-pressed', String(state.settings.enabled));
       button.style.color = state.settings.enabled ? '#55e6cc' : 'white';
     }, 800);

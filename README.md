@@ -84,7 +84,7 @@ The extension uses Manifest V3 and Chromium tab audio capture. Audio mode has no
 ## Translate your first YouTube video
 
 1. Leave the app running. Closing its window keeps it in the Windows system tray.
-2. Open a video with English captions on `www.youtube.com`. Toggle Persian subtitles with the **فا** player button or `Alt+Shift+P`. Open the extension to check translation progress.
+2. Open a video with English captions on `www.youtube.com`. Toggle Persian subtitles with the **فا** player button or `Alt+Shift+P`. Shift-click **فا** to replay from the start of the last caption. Open the extension to check translation progress.
 3. If prompted, turn on YouTube **CC** in English so the extension can read captions as they appear. For videos without captions, install Whisper, open the extension on the video tab, and enable **Audio mode**. Turn it off to stop capture.
 
 | Task | How to do it |

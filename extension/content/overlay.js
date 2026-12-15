@@ -50,7 +50,7 @@
     return Math.min(requestedPx, cap);
   }
 
-  // YouTube moves CC independently of cue changes (including while paused).
+  // YouTube moves CC and fades its controls even while a cue stays on screen.
   function trackCaptions(player, box, base) {
     var view = box.ownerDocument && box.ownerDocument.defaultView;
     if (!view || !view.requestAnimationFrame) { return function () {}; }
@@ -58,12 +58,20 @@
     function place() {
       if (!box.isConnected) { return; }
       var bottom = base;
+      var controls = player.querySelector('.ytp-chrome-bottom, .ytp-chrome-controls');
       var captions = player.querySelectorAll('.caption-window, .ytp-caption-segment, .caption-visual-inline');
-      if (captions.length) {
+      if (controls || captions.length) {
         var bounds = player.getBoundingClientRect();
         var scale = bounds.height / player.clientHeight || 1;
         var height = box.offsetHeight;
         var limit = Math.max(0, player.clientHeight - height - 4);
+        // Reserve space from the toolbar up, including the seek bar above it.
+        if (controls && controls.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
+          var bar = controls.getBoundingClientRect();
+          if (bar.height && bar.bottom > bounds.top && bar.top < bounds.bottom) {
+            bottom = Math.max(bottom, Math.ceil((bounds.bottom - bar.top) / scale + 12));
+          }
+        }
         var ranges = [];
         captions.forEach(function (node) {
           if (!node.textContent.trim() || !node.checkVisibility({
@@ -219,7 +227,7 @@
     this._box.style.visibility = "visible";
     this._box.style.opacity = "1";
     if (this._stopTracking) { this._stopTracking(); }
-    this._stopTracking = this._settings.position === "bottom" && this._settings.overlayMode !== 'persian-only'
+    this._stopTracking = this._settings.position === "bottom"
       ? trackCaptions(this._player, this._box, this._settings.offsetY) : null;
   };
 
