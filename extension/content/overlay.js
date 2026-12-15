@@ -122,6 +122,8 @@
     this._settings = settingsMod.validateSettings(settings);
     var s = this._settings;
     var style = this._box.style;
+    // Keep CC running so the live observer can still read each new line.
+    this._root.classList.toggle('pf-persian-only', s.overlayMode === 'persian-only');
     this._root.style.position = "absolute";
     this._root.style.inset = "0";
     this._root.style.pointerEvents = "none";
@@ -216,7 +218,7 @@
     this._box.style.visibility = "visible";
     this._box.style.opacity = "1";
     if (this._stopTracking) { this._stopTracking(); }
-    this._stopTracking = this._settings.position === "bottom"
+    this._stopTracking = this._settings.position === "bottom" && this._settings.overlayMode !== 'persian-only'
       ? trackCaptions(this._player, this._box, this._settings.offsetY) : null;
   };
 

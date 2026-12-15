@@ -36,6 +36,7 @@
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
+      "css": ["content/captions.css"],
       "js": [
         "content/vtt.js",
         "content/settings.js",

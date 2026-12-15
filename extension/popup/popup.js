@@ -33,6 +33,7 @@
       Provider:'سرویس', 'Chat model ID':'شناسه مدل', 'API key · stored on this computer':'کلید API · ذخیره روی این رایانه',
       'Test sends “Hello!”. Save & use sends subtitles and transcripts to the selected provider. Charges may apply.':'آزمون، پیام Hello! را ارسال می‌کند. با ذخیره و فعال‌سازی، متن زیرنویس و گفتار به سرویس انتخابی ارسال می‌شود و ممکن است هزینه داشته باشد.',
       Test:'آزمون', 'Save & use':'ذخیره و فعال‌سازی', 'Delete key':'حذف کلید', Overlay:'نمایش', 'Persian only':'فقط فارسی',
+      'Persian + YouTube CC':'فارسی همراه با CC یوتیوب',
       'English + Persian':'دوزبانه', 'Re-translate this video':'ترجمه دوباره ویدیو', Appearance:'ظاهر و زمان‌بندی',
       'Delay (ms)':'تأخیر (میلی‌ثانیه)', Font:'قلم', 'System UI':'پیش‌فرض سیستم', Vazirmatn:'وزیرمتن',
       'Font size':'اندازه قلم', 'Distance from edge':'فاصله از لبه', 'Background opacity':'تیرگی زمینه', Anchor:'موقعیت',

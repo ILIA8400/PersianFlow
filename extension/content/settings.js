@@ -15,7 +15,7 @@
   "use strict";
 
   var ENGINE_CHOICES = ["default", "ollama", "nllb", "mock"];
-  var OVERLAY_MODES = ["translation", "bilingual"];
+  var OVERLAY_MODES = ["translation", "persian-only", "bilingual"];
   var POSITIONS = ["bottom", "top"];
   var FONT_PRESETS = {
     system: "system-ui, 'Segoe UI', Tahoma, sans-serif",
@@ -31,7 +31,7 @@
     history: false,
     english: false,
     engine: "default",          // which backend engine to use
-    overlayMode: "translation", // "translation" | "bilingual"
+    overlayMode: "translation", // Keep YouTube's own captions visible by default.
     position: "bottom",         // vertical anchor inside the player
     offsetY: 56,                // px between the anchor edge and the overlay
     fontSize: 28,               // px

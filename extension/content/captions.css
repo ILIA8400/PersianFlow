@@ -1,0 +1,6 @@
+/* Scoped to the active player. Removing the overlay restores native CC. */
+:is(.html5-video-player, #movie_player):has(> .pf-overlay-root.pf-persian-only)
+  :is(.ytp-caption-window-container, #ytp-caption-window-container, .caption-window, .captions-text, .ytp-caption-segment) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
